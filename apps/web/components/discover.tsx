@@ -153,6 +153,7 @@ export function Discover({ initial, searchQuery }: { initial: Feed; searchQuery?
           </div>
         </section>
       )}
+      {searchQuery === undefined && <Rooms />}
       {searchQuery === undefined && <HowItWorks />}
       <section
         id="finds"
@@ -416,6 +417,61 @@ function Ticker() {
         ))}
       </div>
     </div>
+  );
+}
+
+const ROOMS = [
+  { id: 'peach', name: 'Peach lounge' },
+  { id: 'study', name: 'The quiet study' },
+  { id: 'neon', name: 'Neon hours' },
+  { id: 'vinyl', name: 'Side B' },
+];
+
+/** The way in to the 3D rooms. */
+function Rooms() {
+  return (
+    <section className="rooms-section">
+      <Reveal className="rooms-lead">
+        <img
+          src="/images/rooms/autumn.webp"
+          alt="A cosy 3D bedroom in low autumn sun, with finds from Nook shops on the shelves"
+          width={1280}
+          height={1120}
+          loading="lazy"
+        />
+        <div>
+          <span className="eyebrow">YOUR PLACE, IN 3D</span>
+          <h2>
+            Will it fit? <span className="hl">Try it at home.</span>
+          </h2>
+          <p>
+            Build a room the size of yours, then put a vase, a lamp or a print in it. Everything
+            from the shops shows up at its real size.
+          </p>
+          <Link className="button primary big" href="/me/room">
+            Build my room <ArrowRight size={17} />
+          </Link>
+        </div>
+      </Reveal>
+      <ul className="rooms-row">
+        {ROOMS.map((r) => (
+          <li key={r.id}>
+            <Link href={`/me/room?template=${r.id}`}>
+              <img
+                src={`/images/rooms/${r.id}.webp`}
+                alt=""
+                width={640}
+                height={560}
+                loading="lazy"
+              />
+              <span>
+                {r.name} <ArrowUpRight size={16} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

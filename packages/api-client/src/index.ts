@@ -21,6 +21,20 @@ export interface Variant {
   price_minor: number;
   stock: number;
 }
+/** A product's shape and real size in centimetres, so it can stand in a room at true scale. */
+export interface ProductModel {
+  v: 1;
+  kind: string;
+  w: number;
+  h: number;
+  d: number;
+  color: string;
+  color2: string;
+  variants: Record<
+    string,
+    Partial<{ w: number; h: number; d: number; color: string; color2: string }>
+  >;
+}
 export interface Product {
   id: string;
   slug: string;
@@ -36,6 +50,7 @@ export interface Product {
   status: string;
   variants: Variant[];
   stage?: Stage | null;
+  model?: ProductModel | null;
   created_at: string;
   shipping_minor?: number;
   return_policy?: string;

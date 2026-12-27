@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Plus, ArrowLeft, Package, X, Loader2, ArrowUp, ArrowDown, Layers } from 'lucide-react';
-import type { Product, Stage } from '@lilac/api-client';
+import type { Product, ProductModel, Stage } from '@lilac/api-client';
 import { assetPath, money } from '@lilac/renderer';
 import { api } from '@/lib/api';
 import { useModal } from '@/lib/use-modal';
@@ -10,6 +10,7 @@ import { useApp } from './provider';
 import { AuthGate } from './auth-gate';
 import { StageStudio } from './stage-studio';
 import { ProductStage } from './stage';
+import { SizeFields } from './room/size-fields';
 interface VariantForm {
   sku: string;
   options: Record<string, string>;
@@ -24,6 +25,7 @@ interface ProductForm {
   category: string;
   status: string;
   stage: Stage | null;
+  model: ProductModel | null;
   variants: VariantForm[];
 }
 export function ProductsPage() {
@@ -345,6 +347,7 @@ function ProductModal({
           category: product.category,
           status: product.status,
           stage: product.stage ?? null,
+          model: product.model ?? null,
           variants: product.variants.map((v) => ({
             sku: v.sku,
             options: v.options,
@@ -360,6 +363,7 @@ function ProductModal({
           category: 'Home & living',
           status: 'draft',
           stage: null,
+          model: null,
           variants: [
             {
               sku: `ITEM-${Date.now().toString().slice(-6)}`,
@@ -469,6 +473,7 @@ function ProductModal({
           onStage={(stage) => setForm((f) => ({ ...f, stage }))}
           onError={setError}
         />
+        <SizeFields model={form.model} onChange={(model) => setForm((f) => ({ ...f, model }))} />
         <h3 style={{ margin: '20px 0 15px' }}>Variants & inventory</h3>
         {form.variants.map((v, i) => (
           <div

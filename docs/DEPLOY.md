@@ -24,7 +24,7 @@ Create two Vercel projects from the same repository and branch.
 | Production branch / source | the branch you want to show              |
 | Vercel Authentication      | **off** (the web project calls this one) |
 
-`apps/api/vercel.json` pins the install command to `uv sync --frozen` and `apps/api/pyproject.toml` lists the dependencies. That matters: this is a Turborepo, and without the override Vercel runs `pnpm install` for the Python project and the function starts without any packages.
+`apps/api/vercel.json` sets the install command to `uv sync --frozen`, then deletes NumPy's own test files (without that the function is just over Vercel's 225 MB limit), and `apps/api/pyproject.toml` lists the dependencies. That matters: this is a Turborepo, and without the override Vercel runs `pnpm install` for the Python project and the function starts without any packages.
 
 Environment variables (Production and Preview):
 

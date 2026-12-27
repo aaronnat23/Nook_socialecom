@@ -4,7 +4,7 @@ import { Storefront } from '@/components/storefront';
 import type { Shop, Product } from '@lilac/api-client';
 import type { Document } from '@lilac/schema';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Sofa } from 'lucide-react';
 import { NookWindow } from '@/components/frame';
 interface Data extends Shop {
   document: Document;
@@ -45,6 +45,14 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
             {shop.category} · {shop.location}
           </span>
         </p>
+        {shop.products.some((p) => p.model) && (
+          <Link
+            className="button primary small-button visit-try"
+            href={`/me/room?shop=${shop.slug}`}
+          >
+            <Sofa size={16} /> Try things in your room
+          </Link>
+        )}
       </div>
       <NookWindow address={`/ ${shop.slug}`} tag="Independent shop">
         <Storefront document={shop.document} products={shop.products} shop={shop} />

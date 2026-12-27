@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from .config import CONTRACT
 from .models import Asset, Product, Collection
 
-SCHEMA = json.loads((CONTRACT / "storefront.v1.json").read_text())
+SCHEMA = json.loads((CONTRACT / "storefront.v1.json").read_text(encoding="utf-8"))
 validator = Draft7Validator(SCHEMA)
 
 

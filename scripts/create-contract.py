@@ -278,4 +278,4 @@ schema = {
 text = json.dumps(schema, indent=2)
 # The API ships its own copy so it can be deployed without the rest of the repository.
 for target in ("packages/storefront-schema/storefront.v1.json", "apps/api/contract/storefront.v1.json"):
-    (root / target).write_text(text)
+    (root / target).write_text(text, encoding="utf-8")

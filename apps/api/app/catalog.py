@@ -249,3 +249,43 @@ PRODUCTS: tuple[Sample, ...] = (
 )
 
 assert len(PRODUCTS) == 24
+
+
+class RoomModel(NamedTuple):
+    """How a sample product stands in someone's 3D room: its shape and its real size in centimetres."""
+
+    kind: str
+    w: float
+    h: float
+    d: float
+    color: str
+    color2: str
+    options: tuple[dict[str, float | str], dict[str, float | str]] = ({}, {})  # what each of its two options changes
+
+
+ROOM_MODELS: tuple[RoomModel, ...] = (
+    RoomModel("cups", 24, 8, 18, "#efe6d4", "#c98a4b", ({}, {"color": "#f7f3ea", "color2": "#d8c9ae"})),
+    RoomModel("pendant", 36, 95, 36, "#b9b9bb", "#2b2a2e", ({}, {"color": "#f6f3ec"})),
+    RoomModel("reading-lamp", 42, 140, 30, "#2b2a2e", "#f4dfb8"),
+    RoomModel("tote", 36, 62, 12, "#b98a55", "#8a6238", ({}, {"w": 44, "h": 70, "d": 15})),
+    RoomModel("backpack", 30, 45, 17, "#27304a", "#e8c34a"),
+    RoomModel("shirt", 78, 88, 8, "#fbfaf7", "#e9e4da", ({"w": 74, "h": 85}, {})),
+    RoomModel("cup-saucer", 15, 7.5, 15, "#f6b9c4", "#fff6ef", ({}, {"color": "#bfe6d2"})),
+    RoomModel("sheet", 21, 14.8, 0.4, "#f5d90a", "#211a2e"),
+    RoomModel("bud-vases", 32, 42, 16, "#f7f4ee", "#c79a66", ({}, {"color2": "#f7f4ee", "w": 24, "d": 12})),
+    RoomModel("earrings", 10, 12, 5, "#dfe3ea", "#1f4fb0", ({}, {"color": "#dba83f"})),
+    RoomModel("necklace", 16, 24, 11, "#d9b565", "#efe4d3", ({"h": 22}, {})),
+    RoomModel("bracelet", 10, 2.5, 10, "#dba83f", "#f3e9dc", ({}, {"color": "#cfd3da"})),
+    RoomModel("bowl-set", 36, 22, 24, "#ddcdb6", "#33489a", ({}, {"h": 9, "w": 30})),
+    RoomModel("dishes", 24, 3.5, 20, "#d98a4a", "#9fb9ab", ({}, {"w": 36, "d": 24})),
+    RoomModel("plates", 20, 6, 20, "#a9cfe4", "#3b3f45", ({}, {"w": 26, "d": 26, "h": 7})),
+    RoomModel("tee", 78, 84, 7, "#f4f2ee", "#d9d4ca", ({"w": 74, "h": 80}, {})),
+    RoomModel("cap", 19, 12, 28, "#4d4f55", "#c9a25e"),
+    RoomModel("jacket", 82, 86, 10, "#f0582a", "#2b2a2e", ({"w": 78, "h": 82}, {})),
+    RoomModel("dropper", 3.4, 10, 3.4, "#9a4f12", "#2a2624", ({}, {"w": 4, "h": 11.5, "d": 4})),
+    RoomModel("candle", 8, 10, 8, "#8c7f78", "#f6ead6", ({}, {"color": "#3f3a38"})),
+    RoomModel("soap", 8.5, 3, 5.5, "#f0b7a0", "#f6e6cf", ({}, {"w": 12, "h": 6, "d": 9})),
+    RoomModel("print", 29.7, 42, 2, "#3a2a20", "#f6efe2", ({}, {"w": 42, "h": 59.4})),
+    RoomModel("print", 29.7, 42, 2, "#3a2a20", "#f6efe2", ({}, {"w": 42, "h": 59.4})),
+    RoomModel("postcards", 52, 36, 0.6, "#f7f0e1", "#c8563b", ({}, {"w": 78, "h": 52})),
+)

@@ -158,6 +158,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Room */
+        get: operations["get_room_api_v1_me_room_get"];
+        /**
+         * Save Room
+         * @description Saves the whole room, unless it was changed somewhere else since this copy was loaded.
+         */
+        put: operations["save_room_api_v1_me_room_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/seller-onboarding/status": {
         parameters: {
             query?: never;
@@ -372,6 +393,26 @@ export interface paths {
         };
         /** Search */
         get: operations["search_api_v1_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Products By Slug
+         * @description Looks up the products standing in a room. Anything no longer on sale is simply left out.
+         */
+        get: operations["products_by_slug_api_v1_products_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -981,6 +1022,41 @@ export interface components {
             /** Variants */
             variants: components["schemas"]["VariantInput"][];
             stage?: components["schemas"]["Stage"] | null;
+            model?: components["schemas"]["ProductModel"] | null;
+        };
+        /**
+         * ProductModel
+         * @description A product's shape and real size, so it can stand in someone's room at true scale.
+         */
+        ProductModel: {
+            /**
+             * V
+             * @default 1
+             * @constant
+             */
+            v: 1;
+            /** Kind */
+            kind: string;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /** D */
+            d: number;
+            /**
+             * Color
+             * @default #D8B98E
+             */
+            color: string;
+            /**
+             * Color2
+             * @default #FFFBF3
+             */
+            color2: string;
+            /** Variants */
+            variants?: {
+                [key: string]: components["schemas"]["VariantModel"];
+            };
         };
         /** ProfileInput */
         ProfileInput: {
@@ -1038,6 +1114,140 @@ export interface components {
             versionId: string;
             /** Expectedrevision */
             expectedRevision: number;
+        };
+        /**
+         * RoomDocument
+         * @description Someone's room: plain measurements in metres, never markup or links.
+         */
+        RoomDocument: {
+            /**
+             * V
+             * @default 1
+             * @constant
+             */
+            v: 1;
+            /** Name */
+            name: string;
+            /** Template */
+            template: string;
+            /**
+             * Shape
+             * @enum {string}
+             */
+            shape: "square" | "rectangle";
+            /** W */
+            w: number;
+            /** D */
+            d: number;
+            /** H */
+            h: number;
+            /**
+             * Mood
+             * @enum {string}
+             */
+            mood: "morning" | "day" | "golden" | "dusk" | "night" | "neon";
+            style: components["schemas"]["RoomStyle"];
+            /** Openings */
+            openings: components["schemas"]["RoomOpening"][];
+            /** Items */
+            items: components["schemas"]["RoomItem"][];
+        };
+        /** RoomInput */
+        RoomInput: {
+            document: components["schemas"]["RoomDocument"];
+            /**
+             * Baserevision
+             * @default 0
+             */
+            baseRevision: number;
+        };
+        /** RoomItem */
+        RoomItem: {
+            /** Id */
+            id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Mount
+             * @enum {string}
+             */
+            mount: "floor" | "rug" | "surface" | "wall" | "ceiling";
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** Z */
+            z: number;
+            /** Rot */
+            rot: number;
+            /** Wall */
+            wall?: ("n" | "e" | "s" | "w") | null;
+            /** Parent */
+            parent?: string | null;
+            /** Size */
+            size: [
+                number,
+                number,
+                number
+            ];
+            /** Colors */
+            colors: string[];
+            product?: components["schemas"]["RoomProduct"] | null;
+            /** On */
+            on?: boolean | null;
+        };
+        /** RoomOpening */
+        RoomOpening: {
+            /**
+             * Wall
+             * @enum {string}
+             */
+            wall: "n" | "e" | "s" | "w";
+            /** U */
+            u: number;
+            /** Sill */
+            sill: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /**
+             * Arch
+             * @default false
+             */
+            arch: boolean;
+            /** Curtain */
+            curtain?: string | null;
+        };
+        /** RoomProduct */
+        RoomProduct: {
+            /** Slug */
+            slug: string;
+            /** Sku */
+            sku?: string | null;
+        };
+        /** RoomStyle */
+        RoomStyle: {
+            /** Wall */
+            wall: string;
+            /** Wall2 */
+            wall2: string;
+            /**
+             * Wallkind
+             * @enum {string}
+             */
+            wallKind: "plaster" | "brick" | "panel";
+            /** Floor */
+            floor: string;
+            /**
+             * Floorkind
+             * @enum {string}
+             */
+            floorKind: "planks" | "tile" | "carpet" | "plain";
+            /** Trim */
+            trim: string;
+            /** Frame */
+            frame: string;
         };
         /** SellerInput */
         SellerInput: {
@@ -1130,6 +1340,22 @@ export interface components {
             price_minor: number;
             /** Stock */
             stock: number;
+        };
+        /**
+         * VariantModel
+         * @description What one option changes about a product's size or colour.
+         */
+        VariantModel: {
+            /** W */
+            w?: number | null;
+            /** H */
+            h?: number | null;
+            /** D */
+            d?: number | null;
+            /** Color */
+            color?: string | null;
+            /** Color2 */
+            color2?: string | null;
         };
     };
     responses: never;
@@ -1411,6 +1637,63 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SellerInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_room_api_v1_me_room_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    save_room_api_v1_me_room_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomInput"];
             };
         };
         responses: {
@@ -1864,6 +2147,39 @@ export interface operations {
                 priceMax?: number;
                 inStock?: boolean;
                 cursor?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    products_by_slug_api_v1_products_get: {
+        parameters: {
+            query?: {
+                slugs?: string;
             };
             header?: never;
             path?: never;

@@ -63,6 +63,16 @@ class Shop(Record, Base):
     __table_args__ = (CheckConstraint("shipping_minor >= 0"),)
 
 
+class Room(Base):
+    """One person's 3D room. Private to its owner."""
+
+    __tablename__ = "rooms"
+    user_id: Mapped[str] = mapped_column(ForeignKey("profiles.id"), primary_key=True)
+    document: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
+
+
 class Draft(Base):
     __tablename__ = "storefront_drafts"
     shop_id: Mapped[str] = mapped_column(ForeignKey("shops.id"), primary_key=True)
@@ -101,6 +111,7 @@ class Product(Record, Base):
     status: Mapped[str] = mapped_column(String(24), default="draft")
     tags: Mapped[list[str]] = mapped_column(JSONB, default=list)
     stage: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    model: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     __table_args__ = (
         CheckConstraint("price_minor >= 0"),
         Index("ix_products_public", "status", "category", "created_at"),

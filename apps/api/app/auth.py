@@ -89,7 +89,7 @@ def current_user(db: DB, credentials: Annotated[HTTPAuthorizationCredentials | N
             shop = Shop(owner_user_id=user.id, slug=handle, name=display_name)
             db.add(shop)
             db.flush()
-            doc = copy.deepcopy(json.loads((CONTRACT / "themes.json").read_text())[0]["document"])
+            doc = copy.deepcopy(json.loads((CONTRACT / "themes.json").read_text(encoding="utf-8"))[0]["document"])
             doc["shopId"] = shop.id
             doc["sections"][0]["children"][0]["props"]["headline"] = display_name
             db.add(Draft(shop_id=shop.id, document=doc))

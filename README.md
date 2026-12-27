@@ -10,6 +10,8 @@ Choose **My Space → Open your space → Continue as demo shop owner**. The fic
 
 The editor is under **My Space → Customize your space**. Nothing changes on the public shop until you publish. Try all eight templates, change typography/colors/spacing, add photos and blocks, duplicate and reorder them, preview different sizes, publish, and restore an earlier version into the draft.
 
+Everyone also has a 3D room under **My Space → 3D room**, where products from the shops can be tried at their real size. It works signed out too. See [docs/ROOMS.md](docs/ROOMS.md).
+
 ## Requirements and setup
 
 - Node.js 22, pnpm 11.25.0, Python 3.12, PostgreSQL 17.
@@ -47,6 +49,12 @@ To stop/restart the local database:
 ```sh
 pg_ctl -D .local/postgres stop
 pg_ctl -D .local/postgres -l .local/postgres.log -o '-p 55432 -h 127.0.0.1' start
+```
+
+On Windows, once the project has been set up, start the database, API and website together with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/dev-windows.ps1
 ```
 
 ## Naming

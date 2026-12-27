@@ -1067,5 +1067,5 @@ T.append(
 text = json.dumps(T, indent=2, ensure_ascii=False) + "\n"
 # The API ships its own copy so it can be deployed without the rest of the repository.
 for out in (ROOT / "packages/storefront-schema/fixtures/themes.json", ROOT / "apps/api/contract/themes.json"):
-    out.write_text(text)
+    out.write_text(text, encoding="utf-8")
 print(f"wrote {len(T)} templates")

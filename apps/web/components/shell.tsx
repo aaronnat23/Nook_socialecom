@@ -88,7 +88,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     { href: '/me', label: 'My Space', Icon: LayoutGrid, active: path.startsWith('/me') },
     { href: '/settings', label: 'Settings', Icon: Settings, active: path.startsWith('/settings') },
   ];
-  const editing = path === '/me/edit';
+  const editing = path === '/me/edit' || path === '/me/room';
 
   useEffect(() => {
     const el = header.current;

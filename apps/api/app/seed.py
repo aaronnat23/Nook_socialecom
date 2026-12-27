@@ -8,10 +8,10 @@ from .db import SessionLocal
 from .auth import passwords
 from .models import Profile, Shop, Draft, Version, Publication, Product, Variant, Collection, Order, now
 from .config import CONTRACT
-from .catalog import PRODUCTS, slugify
+from .catalog import PRODUCTS, ROOM_MODELS, slugify
 from datetime import timedelta
 
-THEMES = json.loads((CONTRACT / "themes.json").read_text())
+THEMES = json.loads((CONTRACT / "themes.json").read_text(encoding="utf-8"))
 SHOPS = [
     (
         "Studio Hening",
@@ -82,6 +82,38 @@ def sample_stage(index: int) -> dict[str, object] | None:
         "outline": outline,
         "shadow": True,
     }
+
+
+def sample_model(index: int, shop_slug: str) -> dict[str, Any]:
+    """The shape and real size of a sample product, with whatever each of its options changes."""
+    m = ROOM_MODELS[index]
+    skus = [f"{shop_slug[:8].upper()}-{index % 3 + 1}-{k + 1}" for k in range(2)]
+    return {
+        "v": 1,
+        "kind": m.kind,
+        "w": m.w,
+        "h": m.h,
+        "d": m.d,
+        "color": m.color,
+        "color2": m.color2,
+        "variants": {sku: change for sku, change in zip(skus, m.options) if change},
+    }
+
+
+def model_samples(db: Session) -> int:
+    """Gives sample products their room size; safe to run again and never replaces a seller's own numbers."""
+    changed = 0
+    for i, (_, slug, *_rest) in enumerate(SHOPS):
+        for j in range(3):
+            index = i * 3 + j
+            product = db.scalar(
+                select(Product).join(Shop).where(Shop.slug == slug, Product.image == f"seed_product_{index}").limit(1)
+            )
+            if product and product.model is None:
+                product.model = sample_model(index, slug)
+                changed += 1
+    db.commit()
+    return changed
 
 
 def stage_samples(db: Session) -> int:
@@ -174,7 +206,10 @@ def refresh_sample_catalog(db: Session) -> int:
 def seed() -> None:
     with SessionLocal() as db:
         if db.scalar(select(Shop.id).where(Shop.slug == "studio-hening")):
-            print(f"Sandbox seed already present; staged {stage_samples(db)} sample products.")
+            print(
+                f"Sandbox seed already present; staged {stage_samples(db)} sample products "
+                f"and measured {model_samples(db)} for the room."
+            )
             return
         for i, (name, slug, bio, category, city, theme) in enumerate(SHOPS):
             u = Profile(
@@ -228,6 +263,7 @@ def seed() -> None:
                     status="published",
                     tags=list(sample.tags),
                     stage=sample_stage(index),
+                    model=sample_model(index, slug),
                 )
                 db.add(p)
                 db.flush()

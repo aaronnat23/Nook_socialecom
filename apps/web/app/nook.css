@@ -4063,3 +4063,179 @@ label.studio-check {
     margin: 0 auto;
   }
 }
+
+/* ───────── ways in to the 3D room ───────── */
+.room-try {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 18px;
+  padding: 13px 20px;
+  border: 2px solid var(--ink);
+  border-radius: 22px;
+  background: var(--mint);
+  transition: transform 0.4s var(--ease-spring);
+}
+.room-try:hover {
+  transform: translateY(-3px);
+}
+.room-try > span {
+  flex: 1;
+  min-width: 0;
+}
+.room-try strong,
+.room-try small {
+  display: block;
+}
+.room-try small {
+  margin-top: 1px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.visit-try {
+  margin-left: auto;
+}
+.room-door {
+  margin-bottom: 40px;
+}
+.room-door > a {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 14px 30px 14px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 34px;
+  background: var(--butter);
+}
+.room-door img {
+  width: 250px;
+  height: 170px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 22px;
+}
+.room-door a > span:nth-child(2) {
+  flex: 1;
+}
+.room-door strong {
+  display: block;
+  margin: 8px 0 6px;
+  font: 400 clamp(22px, 2.6vw, 32px) / 1.12 var(--display);
+}
+.rooms-section {
+  margin: 0 0 100px;
+}
+.rooms-lead {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 44px;
+  background: var(--card);
+}
+.rooms-lead img {
+  width: 100%;
+  height: 100%;
+  max-height: 560px;
+  object-fit: cover;
+}
+.rooms-lead > div {
+  padding: 36px 44px;
+}
+.rooms-lead h2 {
+  margin: 12px 0 14px;
+  font-size: clamp(32px, 4vw, 54px);
+}
+.rooms-lead p {
+  max-width: 36ch;
+  margin-bottom: 24px;
+  font-size: 17px;
+  color: var(--ink-2);
+}
+.rooms-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rooms-row img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 7;
+  object-fit: cover;
+  border: 2px solid var(--ink);
+  border-radius: 28px;
+  transition: transform 0.5s var(--ease-spring);
+}
+.rooms-row a:hover img {
+  transform: translateY(-5px);
+}
+.rooms-row span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 8px 0;
+  font-weight: 700;
+}
+.size-fieldset {
+  min-width: 0;
+  margin: 22px 0 6px;
+  padding: 14px 20px 20px;
+  border: 2px solid var(--line);
+  border-radius: 20px;
+}
+.size-fieldset legend {
+  padding: 0 8px;
+  font-weight: 700;
+}
+.size-fieldset p {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.size-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.size-grid input[type='color'] {
+  width: 100%;
+  height: 46px;
+  padding: 4px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--card);
+}
+@media (max-width: 860px) {
+  .rooms-lead {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 30px;
+  }
+  .rooms-lead > div {
+    padding: 24px 22px 28px;
+  }
+  .rooms-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .room-door > a {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 12px 12px 20px;
+  }
+  .room-door img {
+    width: 100%;
+  }
+  .room-door a > span:not(:first-child) {
+    margin: 0 8px;
+  }
+  .visit-try {
+    margin-left: 0;
+  }
+}

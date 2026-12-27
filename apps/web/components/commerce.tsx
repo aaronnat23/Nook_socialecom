@@ -16,6 +16,7 @@ import {
   Loader2,
   Share2,
   ArrowUpRight,
+  Sofa,
 } from 'lucide-react';
 import type { Product, Order, Shop, Variant } from '@lilac/api-client';
 import { money, assetPath } from '@lilac/renderer';
@@ -24,6 +25,12 @@ import { useApp } from './provider';
 import { AuthGate } from './auth-gate';
 import { FavoriteButton } from './cards';
 import { ProductStage } from './stage';
+/** Width × height × depth of one option, as the shop measured it. */
+function modelSize(p: Product, sku?: string) {
+  const m = { ...p.model!, ...(sku ? p.model!.variants[sku] : undefined) };
+  return `${m.w} × ${m.h} × ${m.d} cm`;
+}
+
 export function ProductDetail({ product: p }: { product: Product }) {
   const { requireAuth, toast } = useApp();
   const [variant, setVariant] = useState(p.variants[0]?.id || '');
@@ -199,6 +206,19 @@ export function ProductDetail({ product: p }: { product: Product }) {
             <ShieldCheck size={16} />
             <span>Sample catalog · Sandbox checkout. This preview does not charge real money.</span>
           </div>
+          {p.model && (
+            <Link
+              className="room-try"
+              href={`/me/room?add=${encodeURIComponent(p.slug)}${v ? `&sku=${encodeURIComponent(v.sku)}` : ''}`}
+            >
+              <Sofa size={22} aria-hidden="true" />
+              <span>
+                <strong>See it in your room</strong>
+                <small>{modelSize(p, v?.sku)} · shown at its real size in 3D</small>
+              </span>
+              <ArrowUpRight size={18} aria-hidden="true" />
+            </Link>
+          )}
           <div className="buy-bar">
             <div className="buy-price">
               <span>Price</span>

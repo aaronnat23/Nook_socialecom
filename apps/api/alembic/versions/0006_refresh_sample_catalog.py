@@ -16,6 +16,8 @@ depends_on = None
 def upgrade() -> None:
     from app.seed import refresh_sample_catalog
 
+    # The refresh reads products through today's models, which already know this column from 0007.
+    op.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS model JSONB")
     refresh_sample_catalog(Session(bind=op.get_bind()))
 
 

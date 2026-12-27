@@ -113,12 +113,28 @@ function Space() {
             {t}
           </button>
         ))}
+        <Link href="/me/room">3D room</Link>
         <Link href="/me/products">Products</Link>
         <Link href="/me/orders">Shop orders</Link>
         <Link href="/orders">Your purchases</Link>
       </nav>
       {tab === 'My nook' ? (
         <>
+          <Reveal className="room-door">
+            <Link href="/me/room">
+              <img src="/images/rooms/peach.webp" alt="" width={640} height={560} />
+              <span>
+                <span className="eyebrow">YOUR 3D ROOM</span>
+                <strong>Your own cosy place, at real size.</strong>
+                <span>
+                  Set the size, pick a look, then see how things from the shops fit in it.
+                </span>
+              </span>
+              <span className="button primary">
+                Step inside <ArrowUpRight size={16} />
+              </span>
+            </Link>
+          </Reveal>
           {me.seller_enabled ? (
             <Furnish
               steps={[

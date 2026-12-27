@@ -36,6 +36,7 @@ from .contracts import (
     RefreshInput,
     ShopInput,
     CutoutInput,
+    RoomInput,
 )
 from .models import (
     Profile,
@@ -55,6 +56,7 @@ from .models import (
     Audit,
     Report,
     SessionToken,
+    Room,
     now,
 )
 from .validation import validate_document
@@ -83,7 +85,7 @@ app.add_middleware(
     expose_headers=["ETag"],
 )
 P = "/api/v1"
-THEMES = json.loads((CONTRACT / "themes.json").read_text())
+THEMES = json.loads((CONTRACT / "themes.json").read_text(encoding="utf-8"))
 Image.MAX_IMAGE_PIXELS = 36000000
 rate_buckets: dict[str, deque[float]] = defaultdict(deque)
 
@@ -192,6 +194,7 @@ def product_data(db: Session, p: Product) -> dict[str, Any]:
             ]
         },
         "stage": p.stage,
+        "model": p.model,
         "created_at": p.created_at.isoformat(),
         "shop_name": s.name,
         "shop_slug": s.slug,
@@ -386,6 +389,35 @@ def seller_onboarding(data: SellerInput, db: DB, user: User) -> dict[str, Any]:
     audit(db, user.id, "seller.sandbox_enabled", s.id)
     db.commit()
     return me_data(db, user)
+
+
+@app.get(P + "/me/room")
+def get_room(db: DB, user: User) -> dict[str, Any]:
+    room = db.get(Room, user.id)
+    if not room:
+        return {"document": None, "revision": 0, "updatedAt": None}
+    return {"document": room.document, "revision": room.revision, "updatedAt": room.updated_at.isoformat()}
+
+
+@app.put(P + "/me/room")
+def save_room(data: RoomInput, db: DB, user: User) -> dict[str, Any]:
+    """Saves the whole room, unless it was changed somewhere else since this copy was loaded."""
+    document = data.document.model_dump(exclude_none=True)
+    if data.baseRevision == 0:
+        saved = db.scalar(
+            insert(Room).values(user_id=user.id, document=document, revision=1).on_conflict_do_nothing().returning(Room)
+        )
+    else:
+        saved = db.scalar(
+            update(Room)
+            .where(Room.user_id == user.id, Room.revision == data.baseRevision)
+            .values(document=document, revision=Room.revision + 1, updated_at=now())
+            .returning(Room)
+        )
+    if not saved:
+        raise HTTPException(409, "Your room changed on another device.")
+    db.commit()
+    return {"document": saved.document, "revision": saved.revision, "updatedAt": saved.updated_at.isoformat()}
 
 
 @app.get(P + "/me/seller-onboarding/status")
@@ -662,6 +694,21 @@ def search(
     }
 
 
+@app.get(P + "/products")
+def products_by_slug(db: DB, slugs: str = "") -> dict[str, Any]:
+    """Looks up the products standing in a room. Anything no longer on sale is simply left out."""
+    wanted = list(dict.fromkeys(s for s in slugs.split(",") if s))
+    if len(wanted) > 90 or len(slugs) > 17000:
+        raise HTTPException(422, "Too many products at once.")
+    rows = db.scalars(
+        select(Product)
+        .join(Shop)
+        .where(Product.slug.in_(wanted), Product.status == "published", Shop.status == "active")
+        .order_by(Product.created_at)
+    )
+    return {"items": [product_data(db, p) for p in rows]}
+
+
 @app.get(P + "/products/{slug}")
 def get_product(slug: str, db: DB) -> dict[str, Any]:
     p = db.scalar(
@@ -725,6 +772,11 @@ def apply_product(db: Session, p: Product, data: ProductInput) -> None:
         if not a or a.shop_id != p.shop_id:
             raise HTTPException(422, "Choose an image owned by this shop.")
     p.stage = validated_stage(db, p.shop_id, data)
+    if data.model:
+        unknown = set(data.model.variants) - {v.sku for v in data.variants}
+        if unknown:
+            raise HTTPException(422, "A room size refers to an option this product does not have.")
+    p.model = data.model.model_dump(exclude_none=True) if data.model else None
     existing = {
         v.sku: v
         for v in db.scalars(select(Variant).where(Variant.product_id == p.id).order_by(Variant.id).with_for_update())
