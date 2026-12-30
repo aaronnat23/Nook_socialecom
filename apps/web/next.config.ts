@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
+  // The development badge covers the page editor's Add button on phones. Errors still show without it.
+  devIndicators: false,
   transpilePackages: ['@lilac/schema', '@lilac/renderer', '@lilac/api-client', '@lilac/ui'],
   async rewrites() {
     return [
