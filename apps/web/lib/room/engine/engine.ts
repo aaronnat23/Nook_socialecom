@@ -42,7 +42,7 @@ import { buildFloor, buildWall, floorFinish, wallFinish } from './shell';
 import { AVG_MIX, breathe, preparePatterns } from '../textures';
 import { MAX_LAMPS, MAX_WINDOWS } from './glsl';
 
-export type Quality = 'high' | 'medium' | 'phone' | 'low';
+export type Quality = 'high' | 'medium' | 'phone' | 'low' | 'software';
 export type View = 'corner' | 'plan' | 'front';
 
 export interface EngineEvents {
@@ -136,6 +136,20 @@ const SPECS: Record<Quality, Spec> = {
     ao: false,
     trace: false,
   },
+  // No graphics chip to draw with, so the processor does it all.
+  software: {
+    ...PHONE,
+    moving: 0.75,
+    rest: 1,
+    rays: 16,
+    settled: 60,
+    sun: 512,
+    key: 512,
+    lampShadows: 0,
+    smooth: 0,
+    ao: false,
+    trace: false,
+  },
 };
 
 export function pickQuality(): Quality {
@@ -146,6 +160,13 @@ export function pickQuality(): Quality {
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
   if (coarse) return cores >= 8 || (apple && cores >= 4) ? 'phone' : 'low';
   return cores >= 8 ? 'high' : 'medium';
+}
+
+/** True when the browser has no working graphics chip and imitates one. */
+function drawnBySoftware(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 /** Slow preparations that can happen while someone is still choosing a room. */
@@ -242,7 +263,6 @@ export class RoomEngine {
       maxPixelRatio?: number;
     } = {},
   ) {
-    const spec = (this.spec = SPECS[options.quality ?? pickQuality()]);
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: false,
@@ -256,6 +276,8 @@ export class RoomEngine {
       !gl.getExtension('EXT_color_buffer_half_float')
     )
       throw new Error('This browser cannot draw the room.');
+    const quality = options.quality ?? (drawnBySoftware(gl) ? 'software' : pickQuality());
+    const spec = (this.spec = SPECS[quality]);
     this.renderer.autoClear = false;
     // Reading compiler messages makes the page wait for the driver.
     this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
