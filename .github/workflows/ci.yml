@@ -2,7 +2,8 @@ name: Verify Nook
 on: [push, pull_request]
 jobs:
   app:
-    runs-on: ubuntu-latest
+    # Named, not `ubuntu-latest`: Playwright only installs browsers on the versions it knows. 1.58 stops at 24.04.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:17

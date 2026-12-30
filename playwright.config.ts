@@ -6,7 +6,12 @@ export default defineConfig({
   retries: 0,
   timeout: 35000,
   expect: { timeout: 10000 },
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: [
+    ['list'],
+    ['html', { open: 'never' }],
+    // Names the failing test on the GitHub page itself.
+    ...(process.env.GITHUB_ACTIONS ? [['github'] as const] : []),
+  ],
   use: {
     baseURL: 'http://127.0.0.1:3000',
     channel: process.env.PLAYWRIGHT_CHROMIUM ? 'chromium' : 'chrome',
