@@ -992,10 +992,12 @@ def make_cutout(shop_id: str, data: CutoutInput, db: DB, user: User) -> dict[str
 
 
 @app.get("/media/{filename}")
-def media(filename: str, db: DB) -> FileResponse:
-    if not re.fullmatch(r"[a-f0-9-]{36}\.webp", filename):
+def media(filename: str, db: DB) -> Response:
+    """A published picture, as uploaded or (`<id>-480.webp`) scaled down for smaller screens."""
+    name = re.fullmatch(r"([a-f0-9-]{36})(?:-(480|960))?\.webp", filename)
+    if not name:
         raise HTTPException(404, "Image not found.")
-    a = db.get(Asset, filename[:-5])
+    a = db.get(Asset, name[1])
     if not a:
         raise HTTPException(404, "Image not found.")
     shop = db.get(Shop, a.shop_id)
@@ -1018,7 +1020,14 @@ def media(filename: str, db: DB) -> FileResponse:
     if not p and not any(a.id in json.dumps(doc) for doc in published_docs):
         raise HTTPException(404, "This image is private.")
     path = storage.local_path(a)
-    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "public, max-age=86400"})
+    headers = {"Cache-Control": "public, max-age=86400"}
+    if name[2] and a.width > int(name[2]):
+        with Image.open(path) as im:
+            im.thumbnail((int(name[2]), 4000))
+            small = io.BytesIO()
+            im.save(small, "WEBP", quality=80)
+        return Response(small.getvalue(), media_type="image/webp", headers=headers)
+    return FileResponse(path, media_type="image/webp", headers=headers)
 
 
 @app.get(P + "/assets/{asset_id}")

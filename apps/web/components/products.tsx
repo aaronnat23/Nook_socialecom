@@ -11,6 +11,7 @@ import { AuthGate } from './auth-gate';
 import { StageStudio } from './stage-studio';
 import { ProductStage } from './stage';
 import { SizeFields } from './room/size-fields';
+import { Picture } from './picture';
 interface VariantForm {
   sku: string;
   options: Record<string, string>;
@@ -172,8 +173,9 @@ function Products() {
               {c.product_ids.slice(0, 3).map((id) => {
                 const p = products.find((p) => p.id === id);
                 return p ? (
-                  <img
+                  <Picture
                     key={id}
+                    sizes="45px"
                     style={{ width: 45, height: 50, borderRadius: 5 }}
                     src={assetPath(p.image)}
                     alt={p.title}

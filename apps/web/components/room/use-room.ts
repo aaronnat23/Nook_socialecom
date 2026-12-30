@@ -49,6 +49,7 @@ export function useRoom() {
   const revision = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastStep = useRef(0);
+  const keep = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = useRef(false);
   const dirty = useRef(false);
   const known = useRef(new Map<string, Product>());
@@ -81,6 +82,14 @@ export function useRoom() {
     if (dirty.current) void push();
   }, []);
 
+  /** Copies the room into this browser, now or once a drag pauses for breath. */
+  const store = useCallback((later = false) => {
+    if (keep.current) clearTimeout(keep.current);
+    keep.current = null;
+    if (later) keep.current = setTimeout(() => store(), 250);
+    else if (current.current) writeLocal({ owner: ownerRef.current, document: current.current });
+  }, []);
+
   /** Replaces the room. `step` keeps the previous one so it can be undone. */
   const setDoc = useCallback(
     (next: RoomDoc | ((d: RoomDoc) => RoomDoc), step = true) => {
@@ -98,7 +107,7 @@ export function useRoom() {
       current.current = after;
       setDocState(after);
       setHistory({ back: past.current.length, forward: future.current.length });
-      writeLocal({ owner: ownerRef.current, document: after });
+      store(!step);
       dirty.current = true;
       if (!ownerRef.current) {
         setSave('local');
@@ -108,7 +117,7 @@ export function useRoom() {
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void push(), 900);
     },
-    [push],
+    [push, store],
   );
   /** Remembers the room as it is now, before a run of small live changes such as a drag. */
   const checkpoint = useCallback(() => {
@@ -206,15 +215,19 @@ export function useRoom() {
   useEffect(() => {
     // Send the last few seconds of changes before the page goes away.
     const flush = () => {
+      if (keep.current) store();
       if (document.visibilityState === 'hidden' && dirty.current) void push();
     };
     document.addEventListener('visibilitychange', flush);
+    window.addEventListener('pagehide', flush);
     return () => {
       document.removeEventListener('visibilitychange', flush);
+      window.removeEventListener('pagehide', flush);
+      if (keep.current) store();
       if (timer.current) clearTimeout(timer.current);
       if (dirty.current) void push();
     };
-  }, [push]);
+  }, [push, store]);
 
   return {
     doc,

@@ -24,6 +24,7 @@ import { TemplateGallery } from './templates';
 import { NookWindow } from './frame';
 import { NookMark, Squiggle, Arrow } from './brand';
 import { CountUp, Reveal } from './motion';
+import { Picture } from './picture';
 
 export function SpacePage() {
   return (
@@ -122,7 +123,13 @@ function Space() {
         <>
           <Reveal className="room-door">
             <Link href="/me/room">
-              <img src="/images/rooms/peach.webp" alt="" width={640} height={560} />
+              <Picture
+                src="/images/rooms/peach.webp"
+                alt=""
+                width={640}
+                height={560}
+                sizes="(max-width: 700px) 90vw, 420px"
+              />
               <span>
                 <span className="eyebrow">YOUR 3D ROOM</span>
                 <strong>Your own cosy place, at real size.</strong>
@@ -341,7 +348,7 @@ function Room({
       </div>
       <div className="room-art" aria-hidden="true">
         <span className="room-arch">
-          <img src={assetPath(shop.cover)} alt="" />
+          <Picture src={assetPath(shop.cover)} alt="" sizes="(max-width: 960px) 60vw, 360px" />
         </span>
         <span className="room-sticker">
           <NookMark size={46} />

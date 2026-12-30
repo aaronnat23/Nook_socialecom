@@ -281,6 +281,14 @@ a:hover > .nook-logo .nook-mark-niche {
 .app-header[data-hidden='true']:not(:focus-within) {
   transform: translateY(-101%);
 }
+/* Blurring what is behind has to be redone on every frame of a scroll, which phones feel. */
+@media (max-width: 700px), (pointer: coarse) {
+  .app-header {
+    background: color-mix(in srgb, var(--paper) 97%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
 .header-inner {
   height: 78px;
   max-width: 1440px;
@@ -743,6 +751,12 @@ a:hover > .nook-logo .nook-mark-niche {
   border-radius: 46% 54% 42% 58% / 54% 44% 56% 46%;
   animation: blob 16s ease-in-out infinite;
 }
+/* The changing outline is repainted on every frame, so touch screens keep it still. */
+@media (max-width: 700px), (pointer: coarse) {
+  .stage-glow {
+    animation: none;
+  }
+}
 @keyframes blob {
   0%,
   100% {
@@ -958,6 +972,21 @@ a:hover > .nook-logo .nook-mark-niche {
 }
 .ticker:hover .ticker-track {
   animation-play-state: paused;
+}
+/* Sections scrolled out of view: see useRestOffscreen. */
+[data-resting]
+  :is(
+    .stage-glow,
+    .door-frame,
+    .open-sign,
+    .stamp > svg,
+    .spark,
+    .ticker-track,
+    .ticker-set svg,
+    .arch-big,
+    .stage-ribbon span
+  ) {
+  animation-play-state: paused !important;
 }
 .ticker-set {
   display: flex;
@@ -2698,11 +2727,17 @@ input[type='checkbox'] {
     font-size: clamp(46px, 13.5vw, 64px);
     margin: 22px 0 20px;
   }
+  /* The introduction is readable at once, and the rest does not keep people waiting. */
   .hero-copy > p {
     font-size: 17px;
+    animation: none;
   }
   .hero-actions {
     margin: 26px 0 28px;
+    animation-delay: 0.15s;
+  }
+  .hero-footnote {
+    animation-delay: 0.25s;
   }
   .hero-actions .button {
     flex: 1 1 100%;

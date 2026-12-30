@@ -120,7 +120,8 @@ export function RoomCanvas(props: CanvasProps) {
     let made: RoomEngine | null = null;
     let moving = false;
     void import('@/lib/room/engine/engine')
-      .then(({ RoomEngine }) => {
+      .then(async ({ RoomEngine, warmPatterns }) => {
+        await warmPatterns();
         if (gone || !canvas.current) return;
         made = new RoomEngine(canvas.current, {
           events: {
@@ -138,15 +139,17 @@ export function RoomCanvas(props: CanvasProps) {
               setDragging(false);
             },
             onFrame: () => draw(),
+            onReady: () => !gone && setState('ready'),
           },
         });
         made.imageFor = (item) => photoFor(item, live.current.products);
-        engine.current = made;
         made.setInset(...(live.current.inset ?? [0, 0]));
+        await made.prepare(live.current.doc);
+        if (gone) return;
+        engine.current = made;
         made.setRoom(live.current.doc);
         made.select(live.current.selected);
         live.current.onEngine(made);
-        setState('ready');
       })
       .catch((e: unknown) => {
         console.error(e);

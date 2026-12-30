@@ -15,6 +15,7 @@ uniform vec4 uWin[MAX_WINDOWS];   // u, sill, half width, height
 uniform vec4 uWinInfo[MAX_WINDOWS]; // wall, arched
 uniform int uWinCount;
 uniform vec3 uSunDir, uSunCol, uKeyDir, uKeyCol, uSky, uFillTop, uFillSide, uFillLow;
+uniform int uLampCount;
 uniform vec4 uLampPos[MAX_LAMPS]; // position, radius
 uniform vec3 uLampCol[MAX_LAMPS]; // candela
 uniform sampler2D uSH0, uSH1, uSH2, uSH3;

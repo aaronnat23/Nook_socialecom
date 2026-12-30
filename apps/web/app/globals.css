@@ -1,93 +1,276 @@
+/* Two files per font, made by scripts/build-fonts.py: `-more` is only downloaded for less common letters. */
 @font-face {
   font-family: 'Bricolage Grotesque';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/nook-bricolage-400.ttf) format('truetype');
+  src: url(/fonts/nook-bricolage-400-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/nook-bricolage-400.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Bricolage Grotesque';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url(/fonts/nook-bricolage-500.ttf) format('truetype');
+  src: url(/fonts/nook-bricolage-500-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/nook-bricolage-500.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Bricolage Grotesque';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url(/fonts/nook-bricolage-600.ttf) format('truetype');
+  src: url(/fonts/nook-bricolage-600-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/nook-bricolage-600.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Bricolage Grotesque';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url(/fonts/nook-bricolage-700.ttf) format('truetype');
+  src: url(/fonts/nook-bricolage-700-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/nook-bricolage-700.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Bricolage Grotesque';
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url(/fonts/nook-bricolage-800.ttf) format('truetype');
+  src: url(/fonts/nook-bricolage-800-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(/fonts/nook-bricolage-800.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Caprasimo';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/nook-caprasimo.ttf) format('truetype');
+  src: url(/fonts/nook-caprasimo-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Caprasimo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/nook-caprasimo.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Caveat';
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url(/fonts/nook-caveat-500.ttf) format('truetype');
+  src: url(/fonts/nook-caveat-500-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/nook-caveat-500.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Caveat';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url(/fonts/nook-caveat-700.ttf) format('truetype');
+  src: url(/fonts/nook-caveat-700-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/nook-caveat-700.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'DM Serif Display';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/shop-dm-serif-display.ttf) format('truetype');
+  src: url(/fonts/shop-dm-serif-display-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'DM Serif Display';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/shop-dm-serif-display.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'DM Serif Display';
   font-style: italic;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/shop-dm-serif-display-italic.ttf) format('truetype');
+  src: url(/fonts/shop-dm-serif-display-italic-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'DM Serif Display';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/shop-dm-serif-display-italic.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Archivo Black';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/shop-archivo-black.ttf) format('truetype');
+  src: url(/fonts/shop-archivo-black-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Archivo Black';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/shop-archivo-black.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Space Mono';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(/fonts/shop-space-mono-400.ttf) format('truetype');
+  src: url(/fonts/shop-space-mono-400-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/shop-space-mono-400.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Space Mono';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url(/fonts/shop-space-mono-700.ttf) format('truetype');
+  src: url(/fonts/shop-space-mono-700-more.woff2) format('woff2');
+  unicode-range:
+    U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-1FFF, U+2070-20AB,
+    U+20AD-2121, U+2123-218F, U+2200-2211, U+2213-2214, U+2216-22FF, U+2C60-2DFF, U+A640-A7FF,
+    U+FB00-FB4F;
+}
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/shop-space-mono-700.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
+    U+2190-2199, U+2212, U+2215;
 }
 :root {
   /* Nook palette: warm paper, deep ink, and a handful of sticker colours. */

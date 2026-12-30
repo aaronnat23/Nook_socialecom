@@ -2,6 +2,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { Style } from '@lilac/schema';
 import { assetPath, fontStack, gradientCss, patternCss } from '@lilac/renderer';
+import { Picture } from './picture';
 
 /** Pattern and gradient share one background-image so they can stack on a colour. */
 export function backgroundLayers(s: Style, accent?: string): CSSProperties {
@@ -119,5 +120,14 @@ export function AssetImage({
         Add your image
       </div>
     );
-  return <img src={src} alt={alt} className={className} style={style} loading="lazy" />;
+  return (
+    <Picture
+      src={src}
+      alt={alt}
+      className={className}
+      style={style}
+      loading="lazy"
+      sizes="(max-width: 700px) 94vw, 720px"
+    />
+  );
 }

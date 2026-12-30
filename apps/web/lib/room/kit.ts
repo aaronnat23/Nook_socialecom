@@ -251,6 +251,10 @@ function weldedNormals(g: BufferGeometry) {
   }
 }
 
+/** Sides needed for something to look round at its size. Always a multiple of four, so widths stay exact. */
+const roundness = (radius: number, most: number) =>
+  radius < 0.03 ? 16 : radius < 0.07 ? 24 : most;
+
 interface Part {
   geometry: BufferGeometry;
   finish: Finish;
@@ -314,15 +318,18 @@ export class Kit {
     p: Placement & { r?: number; wrinkle?: number } = {},
   ) {
     const r = p.r ?? Math.min(0.012, Math.min(w, h, d) * 0.22);
-    const g = roundedBox(w, h, d, r, r > 0.03 ? 4 : 2, p.wrinkle ? 14 : 1);
+    // An edge rounded by a few millimetres looks the same with a single step, at a third of the triangles.
+    const steps = r > 0.03 ? 4 : r > 0.006 || p.wrinkle ? 2 : 1;
+    const g = roundedBox(w, h, d, r, steps, p.wrinkle ? 14 : 1);
     if (p.wrinkle) wobble(g, p.wrinkle, 7, w * 3 + d);
     return this.add(g, finish, p);
   }
   /** Turned shape from a list of [radius, height] points. */
   lathe(points: [number, number][], finish: Finish, p: Placement & { seg?: number } = {}) {
+    const widest = Math.max(...points.map(([x]) => x));
     const g = new LatheGeometry(
       points.map(([x, y]) => new Vector2(Math.max(x, 0.00001), y)),
-      p.seg ?? 32,
+      p.seg ?? roundness(widest, 32),
     );
     return this.add(g, finish, p);
   }
@@ -349,7 +356,8 @@ export class Kit {
     return this.lathe(pts, finish, p);
   }
   ball(rx: number, ry: number, rz: number, finish: Finish, p: Placement & { seg?: number } = {}) {
-    const g = new SphereGeometry(1, p.seg ?? 24, Math.round((p.seg ?? 24) * 0.7));
+    const seg = p.seg ?? roundness(Math.max(rx, ry, rz), 24);
+    const g = new SphereGeometry(1, seg, Math.round(seg * 0.7));
     g.scale(rx, ry, rz);
     return this.add(g, finish, p);
   }

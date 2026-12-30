@@ -206,6 +206,7 @@ def test_upload_privacy_magic_bytes_and_publish(client, user, other):
     assert r.status_code == 201, r.text
     asset = r.json()["id"]
     assert client.get(f"/media/{asset}.webp").status_code == 404
+    assert client.get(f"/media/{asset}-480.webp").status_code == 404
     assert client.get(f"{P}/assets/{asset}", headers=other["headers"]).status_code == 404
     assert client.get(f"{P}/assets/{asset}", headers=user["headers"]).status_code == 200
     d = draft(client, user)
@@ -214,6 +215,10 @@ def test_upload_privacy_magic_bytes_and_publish(client, user, other):
     assert r.status_code == 200
     assert publish(client, user, r.json()["revision"]).status_code == 200
     assert client.get(f"/media/{asset}.webp").status_code == 200
+    small = client.get(f"/media/{asset}-480.webp")
+    assert small.status_code == 200
+    assert Image.open(io.BytesIO(small.content)).width <= 480
+    assert client.get(f"/media/{asset}-481.webp").status_code == 404
 
 
 def test_catalog_search_follows_and_favorites(client, user, product):

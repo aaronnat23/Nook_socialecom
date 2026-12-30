@@ -6,6 +6,7 @@ import type { Product, Shop } from '@lilac/api-client';
 import { assetPath, money } from '@lilac/renderer';
 import { useApp } from './provider';
 import { Reveal } from './motion';
+import { Picture } from './picture';
 import { ProductStage } from './stage';
 import { api } from '@/lib/api';
 
@@ -172,7 +173,12 @@ export function ShopCard({ shop, index = 0 }: { shop: Shop; index?: number }) {
         tabIndex={-1}
       >
         <span className="arch">
-          <img src={assetPath(shop.cover)} alt={`The ${shop.name} collection`} loading="lazy" />
+          <Picture
+            src={assetPath(shop.cover)}
+            alt={`The ${shop.name} collection`}
+            sizes="(max-width: 700px) 45vw, 300px"
+            loading="lazy"
+          />
         </span>
         <span className="shop-category">{shop.category}</span>
         <span className="shop-card-arrow">

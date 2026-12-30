@@ -36,8 +36,13 @@ export class Pass {
     renderer.setRenderTarget(target);
     renderer.render(this.scene, this.camera);
   }
-  compile(renderer: WebGLRenderer) {
-    return renderer.compileAsync(this.scene, this.camera);
+  compile(renderer: WebGLRenderer, target: WebGLRenderTarget | null = null) {
+    // Shaders differ between drawing to the screen and to a texture, so say which it will be.
+    const before = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    const done = renderer.compileAsync(this.scene, this.camera);
+    renderer.setRenderTarget(before);
+    return done;
   }
   dispose() {
     this.mesh.geometry.dispose();
@@ -58,11 +63,12 @@ export class BounceVolume {
   private data = new Float32Array(MAX_BOXES * 5 * 4);
   private samples = 0;
   private seed = 0;
-  readonly settled = 170;
 
   constructor(
     private uniforms: RoomUniforms,
     rays: number,
+    /** How many rounds of rays make a finished result. */
+    readonly settled = 170,
   ) {
     this.boxes = new DataTexture(this.data, 5, MAX_BOXES, RGBAFormat, FloatType);
     this.boxes.minFilter = this.boxes.magFilter = NearestFilter;
@@ -129,7 +135,7 @@ export class BounceVolume {
             return nearestBox(p, d, limit, t, n, inside) >= 0;
           }
           vec3 shade(vec3 p, vec3 n, vec3 albedo, float pick){
-            vec3 e = rmIndirect(p, n);
+            vec3 e = vec3(0.0);
             float s = dot(n, uSunDir);
             if (s > 0.0 && uSunCol.r > 0.0) {
               float m = rmSunMask(p + n * 0.02, 0.02);
@@ -154,7 +160,9 @@ export class BounceVolume {
               if (!blocked(p + n * 0.02, l, dist - uLampPos[id].w - 0.06))
                 e += uLampCol[id] * max(dot(n, l), 0.0) / max(dist * dist, 0.01) * total / max(weight[id], 1e-6);
             }
-            return albedo * min(e, vec3(60.0)) * 0.3183099;
+            // Light passed back and forth in a tight gap, such as a red seat against a red wall, would build up
+            // without end in these coarse boxes, so each further bounce loses a little more than it should.
+            return (albedo * min(e, vec3(60.0)) + min(albedo, vec3(0.68)) * min(rmIndirect(p, n), vec3(60.0))) * 0.3183099;
           }
           void main(){
             ivec2 c = ivec2(gl_FragCoord.xy);
@@ -267,6 +275,10 @@ export class BounceVolume {
   get busy() {
     return this.samples < this.settled;
   }
+  /** Smooth enough to look at while the camera moves. */
+  get usable() {
+    return this.samples >= 24;
+  }
   step(renderer: WebGLRenderer) {
     if (!this.busy) return false;
     const u = this.pass.material.uniforms;
@@ -279,7 +291,7 @@ export class BounceVolume {
     return true;
   }
   compile(renderer: WebGLRenderer) {
-    return this.pass.compile(renderer);
+    return this.pass.compile(renderer, this.pong);
   }
   dispose() {
     this.ping.dispose();

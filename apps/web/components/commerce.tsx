@@ -25,6 +25,7 @@ import { useApp } from './provider';
 import { AuthGate } from './auth-gate';
 import { FavoriteButton } from './cards';
 import { ProductStage } from './stage';
+import { Picture } from './picture';
 /** Width × height × depth of one option, as the shop measured it. */
 function modelSize(p: Product, sku?: string) {
   const m = { ...p.model!, ...(sku ? p.model!.variants[sku] : undefined) };
@@ -416,7 +417,11 @@ function Cart() {
                 {g.items.map((row) => (
                   <div className="cart-item" key={row.variant.id}>
                     <Link href={`/product/${row.product.slug}`}>
-                      <img src={assetPath(row.product.image)} alt={row.product.title} />
+                      <Picture
+                        src={assetPath(row.product.image)}
+                        alt={row.product.title}
+                        sizes="140px"
+                      />
                     </Link>
                     <div className="item-info">
                       <Link href={`/product/${row.product.slug}`}>

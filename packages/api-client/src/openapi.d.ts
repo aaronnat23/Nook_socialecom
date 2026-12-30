@@ -604,7 +604,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Media */
+        /**
+         * Media
+         * @description A published picture, as uploaded or (`<id>-480.webp`) scaled down for smaller screens.
+         */
         get: operations["media_media__filename__get"];
         put?: never;
         post?: never;

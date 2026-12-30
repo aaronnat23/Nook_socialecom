@@ -37,6 +37,7 @@ import {
 } from '@/lib/room/types';
 import { useApp } from '../provider';
 import { Length } from './setup';
+import { Picture } from '../picture';
 
 export function Panel({
   title,
@@ -105,7 +106,7 @@ export function ItemPanel({
     <Panel title={nameOf(item, products)} onClose={onClose}>
       {p && (
         <div className="item-shop">
-          <img src={assetPath(p.image)} alt="" />
+          <Picture sizes="96px" src={assetPath(p.image)} alt="" />
           <div>
             <Link href={`/shop/${p.shop_slug}`}>
               {p.shop_name} <ArrowUpRight size={13} />
@@ -473,7 +474,7 @@ export function AddPanel({
                 const shape = productShape(p);
                 return (
                   <li key={p.id}>
-                    <img src={assetPath(p.image)} alt="" loading="lazy" />
+                    <Picture sizes="96px" src={assetPath(p.image)} alt="" loading="lazy" />
                     <div>
                       <strong>{p.title}</strong>
                       <span>
@@ -500,7 +501,7 @@ export function AddPanel({
               {shops?.map((s) => (
                 <li key={s.id}>
                   <button type="button" onClick={() => setShop(s.slug)}>
-                    <img src={assetPath(s.cover)} alt="" loading="lazy" />
+                    <Picture sizes="96px" src={assetPath(s.cover)} alt="" loading="lazy" />
                     <span>
                       <strong>{s.name}</strong>
                       {s.category}
@@ -564,7 +565,7 @@ export function ListPanel({
           <ul className="try-list">
             {finds.map(({ item, p, price }) => (
               <li key={item.id}>
-                <img src={assetPath(p.image)} alt="" loading="lazy" />
+                <Picture sizes="96px" src={assetPath(p.image)} alt="" loading="lazy" />
                 <div>
                   <strong>
                     <button type="button" onClick={() => onSelect(item.id)}>

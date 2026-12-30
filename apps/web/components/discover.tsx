@@ -21,7 +21,8 @@ import { api } from '@/lib/api';
 import { ProductCard, ShopCard, initials } from './cards';
 import { useApp } from './provider';
 import { Arrow, Burst, NookMark, Squiggle } from './brand';
-import { CountUp, Reveal, Words, useParallax } from './motion';
+import { CountUp, Reveal, Words, useParallax, useRestOffscreen } from './motion';
+import { Picture } from './picture';
 
 interface Feed {
   shops: Shop[];
@@ -38,7 +39,30 @@ const ticker = [
   'Come on in',
 ];
 
-export function Discover({ initial, searchQuery }: { initial: Feed; searchQuery?: string }) {
+export function Discover({
+  initial: received,
+  searchQuery,
+}: {
+  initial: Feed;
+  searchQuery?: string;
+}) {
+  const page = useRef<HTMLDivElement>(null);
+  useRestOffscreen(page);
+  const [initial, setInitial] = useState(received);
+  useEffect(() => {
+    // The front page arrives ready-made and may be a little old: swap in anything newer.
+    if (searchQuery !== undefined) {
+      setInitial(received);
+      return;
+    }
+    const controller = new AbortController();
+    api<Feed>('/discover', { signal: controller.signal })
+      .then((now) =>
+        setInitial((shown) => (JSON.stringify(now) === JSON.stringify(shown) ? shown : now)),
+      )
+      .catch(() => {});
+    return () => controller.abort();
+  }, [received, searchQuery]);
   const { me, openAuth } = useApp();
   const [category, setCategory] = useState('All finds');
   const [tab, setTab] = useState('For you');
@@ -88,7 +112,7 @@ export function Discover({ initial, searchQuery }: { initial: Feed; searchQuery?
   const icons = [Shapes, Shirt, Armchair, Paintbrush, Diamond, Leaf, Sparkles];
   const swap = `${category}-${sort}-${maxPrice}-${inStock}-${tab}-${searchQuery ?? ''}`;
   return (
-    <div className="page-wrap discover-page" id="page-content">
+    <div className="page-wrap discover-page" id="page-content" ref={page}>
       <form action="/search" className="mobile-search">
         <Search size={17} />
         <input
@@ -363,7 +387,12 @@ function Hero({ shops, products }: { shops: Shop[]; products: Product[] }) {
             style={{ ['--d' as string]: `${300 + i * 140}ms` }}
           >
             <span className="door-frame">
-              <img src={assetPath(shop.cover)} alt="" />
+              <Picture
+                src={assetPath(shop.cover)}
+                alt=""
+                sizes="(max-width: 960px) 34vw, 230px"
+                fetchPriority={i === 1 ? 'high' : undefined}
+              />
             </span>
             <span className="door-plate">{shop.name}</span>
           </Link>
@@ -432,7 +461,8 @@ function Rooms() {
   return (
     <section className="rooms-section">
       <Reveal className="rooms-lead">
-        <img
+        <Picture
+          sizes="(max-width: 960px) 92vw, 640px"
           src="/images/rooms/autumn.webp"
           alt="A cosy 3D bedroom in low autumn sun, with finds from Nook shops on the shelves"
           width={1280}
@@ -457,7 +487,8 @@ function Rooms() {
         {ROOMS.map((r) => (
           <li key={r.id}>
             <Link href={`/me/room?template=${r.id}`}>
-              <img
+              <Picture
+                sizes="(max-width: 700px) 45vw, 320px"
                 src={`/images/rooms/${r.id}.webp`}
                 alt=""
                 width={640}

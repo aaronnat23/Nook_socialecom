@@ -1,6 +1,6 @@
-import Ajv from 'ajv';
-import schema from '../storefront.v1.json';
-import themeFixtures from '../fixtures/themes.json';
+// Large and rarely needed, so each is in a file of its own that pages without the editor never download.
+export { themes } from './themes';
+export { schema, validateDocument } from './validate';
 export type BlockType =
   | 'hero'
   | 'profileHeader'
@@ -174,12 +174,6 @@ export interface Stage {
   outline: boolean;
   shadow: boolean;
 }
-export const themes = themeFixtures as {
-  id: string;
-  name: string;
-  description: string;
-  document: Document;
-}[];
 /** Bind a reusable layout to the seller without changing the template or catalog. */
 export function personalizeTemplate(
   source: Document,
@@ -376,33 +370,6 @@ export const blockTypes: BlockType[] = [
   'socialLinks',
   'announcement',
 ];
-const ajv = new Ajv({ allErrors: true, strict: false });
-const check = ajv.compile<Document>(schema);
-export function validateDocument(value: unknown): { valid: boolean; errors: string[] } {
-  const valid = check(value);
-  const errors = (check.errors || []).map((e) => `${e.instancePath} ${e.message}`);
-  if (!valid) return { valid: false, errors };
-  const doc = value as Document;
-  const ids = new Set<string>();
-  let count = 0;
-  const walk = (blocks: Block[], depth: number) => {
-    if (depth > 3) errors.push('Maximum nesting depth is 3');
-    for (const b of blocks) {
-      count++;
-      if (ids.has(b.id)) errors.push('Block IDs must be unique');
-      ids.add(b.id);
-      for (const v of Object.values(b.props)) {
-        if (typeof v === 'string' && /<\/?[a-z]|javascript:|data:text\/html/i.test(v))
-          errors.push('Unsafe content is not allowed');
-      }
-      if (b.children) walk(b.children, depth + 1);
-    }
-  };
-  for (const section of doc.sections) walk(section.children, 1);
-  if (count > 80) errors.push('Maximum 80 blocks');
-  if (JSON.stringify(doc).length > 250000) errors.push('Document is too large');
-  return { valid: errors.length === 0, errors };
-}
 export function makeBlock(type: BlockType): Block {
   const id = `b_${Math.random().toString(36).slice(2, 12)}`;
   const props: Record<BlockType, BlockProps> = {
@@ -437,4 +404,3 @@ export function makeBlock(type: BlockType): Block {
       : {}),
   };
 }
-export { schema };

@@ -1,5 +1,13 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Me } from '@lilac/api-client';
 import { api } from '@/lib/api';
 import { useModal } from '@/lib/use-modal';
@@ -72,7 +80,7 @@ export function Provider({ children }: { children: ReactNode }) {
     const id = setTimeout(() => setNotice(''), 4500);
     return () => clearTimeout(id);
   }, [notice]);
-  const signOut = () => {
+  const signOut = useCallback(() => {
     void api('/auth/logout', { method: 'POST' })
       .then(() => {
         localStorage.removeItem('lilac-token');
@@ -81,23 +89,26 @@ export function Provider({ children }: { children: ReactNode }) {
         setNotice('You have been signed out.');
       })
       .catch((e) => setNotice(e.message));
-  };
+  }, []);
+  // The same object until something in it changes, so a passing notice does not redraw every page.
+  const app = useMemo<AppContext>(
+    () => ({
+      me,
+      loading,
+      refresh,
+      requireAuth: () => {
+        if (me) return true;
+        if (!loading) setAuth(true);
+        return false;
+      },
+      signOut,
+      toast: setNotice,
+      openAuth: () => setAuth(true),
+    }),
+    [me, loading, refresh, signOut],
+  );
   return (
-    <Context.Provider
-      value={{
-        me,
-        loading,
-        refresh,
-        requireAuth: () => {
-          if (me) return true;
-          if (!loading) setAuth(true);
-          return false;
-        },
-        signOut,
-        toast: setNotice,
-        openAuth: () => setAuth(true),
-      }}
-    >
+    <Context.Provider value={app}>
       {children}
       {auth && (
         <AuthModal

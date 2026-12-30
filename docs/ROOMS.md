@@ -35,9 +35,15 @@ has one. Saves carry a revision number, so two devices cannot silently overwrite
 ## Lighting
 
 While something moves, light bounces are ray traced into a small grid of probes and used for soft
-fill, with shadow maps for the sun and lamps. Once the view is still, a path tracer refines the
-picture over about a second. Photos use the path tracer. Needs WebGL 2; without it the page explains
-the problem and the lists still work.
+fill, with shadow maps for the sun and lamps. On computers, once the view is still, a path tracer
+refines the picture in small slices, and photos use it too. A graphics chip that is too slow for it
+keeps the drawn picture. Needs WebGL 2; without it the page explains the problem and the lists still
+work.
+
+Phones and tablets always show the drawn picture, photos included: fewer lamps cast shadows, and one
+sharper frame is drawn once the view is still. Nothing is drawn after that until something changes. If
+frames take too long, the picture is drawn at a lower resolution. The levels are the `SPECS` table in
+`apps/web/lib/room/engine/engine.ts`.
 
 ## Redrawing the template pictures
 
@@ -50,3 +56,5 @@ nookRoom.setInset(0, 0);
 const url = URL.createObjectURL(await nookRoom.photo(1280, 1120, 320));
 Object.assign(document.createElement('a'), { href: url, download: 'autumn.webp' }).click();
 ```
+
+Then run `python scripts/build-images.py` to remake the smaller copies.

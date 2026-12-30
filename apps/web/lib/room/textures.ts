@@ -234,22 +234,46 @@ const painters: Record<Layer, (u: number, v: number) => Texel> = {
 };
 
 let cached: DataArrayTexture | null = null;
-export function patternTexture(): DataArrayTexture {
-  if (cached) return cached;
-  const data = new Uint8Array(S * S * 4 * LAYERS.length);
-  LAYERS.forEach((layer, l) => {
-    const paint = painters[layer];
-    let o = l * S * S * 4;
-    for (let y = 0; y < S; y++)
-      for (let x = 0; x < S; x++) {
-        const [shade, mix, height] = paint(x / S, y / S);
+let painted: { data: Uint8Array<ArrayBuffer>; size: number } | null = null;
+
+/** Paints every pattern, a few rows at a time. */
+function* painting(size: number) {
+  const data = new Uint8Array(size * size * 4 * LAYERS.length);
+  let o = 0;
+  for (const layer of LAYERS)
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const [shade, mix, height] = painters[layer](x / size, y / size);
         data[o++] = Math.max(0, Math.min(255, shade * 215));
         data[o++] = Math.max(0, Math.min(255, mix * 255));
         data[o++] = Math.max(0, Math.min(255, height * 255));
         data[o++] = 255;
       }
-  });
-  const tex = new DataArrayTexture(data, S, S, LAYERS.length);
+      yield;
+    }
+  painted = { data, size };
+}
+let preparing: Promise<void> | null = null;
+/** Paints the patterns ahead of time without holding up the page. Phones get a smaller set. */
+export function preparePatterns(size: number = S): Promise<void> {
+  return (preparing ??= (async () => {
+    if (painted) return;
+    let from = performance.now();
+    for (const _row of painting(size)) {
+      if (performance.now() - from < 8) continue;
+      await breathe();
+      from = performance.now();
+    }
+  })());
+}
+/** Lets the page handle taps and draw before carrying on. */
+export const breathe = () => new Promise<void>((done) => setTimeout(done, 0));
+
+export function patternTexture(): DataArrayTexture {
+  if (cached) return cached;
+  if (!painted) for (const _row of painting(S));
+  const { data, size } = painted!;
+  const tex = new DataArrayTexture(data, size, size, LAYERS.length);
   tex.format = RGBAFormat;
   tex.type = UnsignedByteType;
   tex.wrapS = tex.wrapT = RepeatWrapping;

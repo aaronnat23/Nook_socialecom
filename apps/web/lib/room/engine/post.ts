@@ -236,6 +236,17 @@ export class Post {
     );
   }
 
+  /** Starts compiling every pass, each for the kind of surface it will draw to. */
+  compile(renderer: WebGLRenderer) {
+    const jobs = [
+      ...(this.quality.ao ? [this.aoPass, this.blurPass] : []),
+      this.mixPass,
+      this.downPass,
+      this.upPass,
+    ].map((p) => p.compile(renderer, this.mixed));
+    return [...jobs, this.finalPass.compile(renderer)];
+  }
+
   resize(w: number, h: number) {
     this.beauty.setSize(w, h);
     const aw = Math.max(1, w >> 1);
@@ -259,9 +270,10 @@ export class Post {
     refined: Texture | null,
     amount: number,
     out: WebGLRenderTarget | null,
+    /** Whether the lit scene was redrawn since last time. */
+    fresh = true,
   ) {
-    const live = amount < 0.999;
-    if (live && this.quality.ao) {
+    if (fresh && amount < 0.999 && this.quality.ao) {
       for (const p of [this.aoPass, this.blurPass]) {
         const u = p.material.uniforms;
         (u.uInvProj!.value as Matrix4).copy(camera.projectionMatrixInverse);

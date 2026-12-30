@@ -14,7 +14,7 @@ export function surfaceMaterial(
   uniforms: RoomUniforms,
   kind: SurfaceKind,
   map?: Texture,
-  opts: { rough?: number; glow?: number; cut?: boolean } = {},
+  opts: { rough?: number; glow?: number; cut?: boolean; lite?: boolean } = {},
 ) {
   const m = new MeshStandardMaterial({
     side: DoubleSide,
@@ -25,7 +25,8 @@ export function surfaceMaterial(
     alphaTest: opts.cut ? 0.5 : 0,
   });
   if (kind === 'ground') m.color.set('#ffffff');
-  m.customProgramCacheKey = () => `nook-${kind}-${opts.cut ? 'cut' : ''}`;
+  m.customProgramCacheKey = () =>
+    `nook-${kind}-${opts.cut ? 'cut' : ''}-${opts.lite ? 'lite' : ''}`;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, {
       uPatterns: { value: patternTexture() },
@@ -133,17 +134,31 @@ export function surfaceMaterial(
       }
       #include <lights_physical_fragment>`,
     );
-    f = f.replace('#include <lights_fragment_begin>', lightLoop);
+    // The backdrop is outdoors, where no lamp reaches.
+    f = f.replace(
+      '#include <lights_fragment_begin>',
+      kind === 'ground' ? lightLoop : lightLoop + lampLoop,
+    );
     f = f.replace(
       '#include <lights_fragment_maps>',
-      `irradiance += rmIndirect(vRoomPos, roomNormal);
+      opts.lite
+        ? `vec3 mirror = reflect(-inverseTransformDirection(geometryViewDir, viewMatrix), roomNormal);
+      if (rmInside(vRoomPos, 0.03) < 0.5) { irradiance += rmFillIrradiance(roomNormal); radiance += rmFill(mirror); }
+      else {
+        // One look at the bounced light serves both the matte and the shiny part.
+        vec3 cell = uRoom / uGrid;
+        Probe probe = rmProbe(vRoomPos + roomNormal * min(cell.x, min(cell.y, cell.z)) * 0.45);
+        irradiance += rmShIrradiance(probe, roomNormal);
+        radiance += max(vec3(0.0), 0.282095 * probe.a + mix(1.1, 0.6, material.roughness) * 0.488603 * (probe.x * mirror.x + probe.y * mirror.y + probe.z * mirror.z));
+      }`
+        : `irradiance += rmIndirect(vRoomPos, roomNormal);
       radiance += rmIndirectSpecular(vRoomPos, roomNormal, reflect(-inverseTransformDirection(geometryViewDir, viewMatrix), roomNormal), material.roughness);`,
     );
     if (kind === 'ground')
       f = f.replace(
         '#include <opaque_fragment>',
         `vec3 lit = (reflectedLight.directDiffuse + reflectedLight.indirectDiffuse) / uGroundRef;
-        float away = smoothstep(3.0, 9.0, length(vRoomPos.xz) - length(uRoom.xz) * 0.5);
+        float away = smoothstep(${opts.lite ? '1.2, 3.9' : '3.0, 9.0'}, length(vRoomPos.xz) - length(uRoom.xz) * 0.5);
         outgoingLight = rmBackdrop(gl_FragCoord.xy / uRes) * mix(lit * groundContact(vRoomPos), vec3(1.0), away);
         #include <opaque_fragment>`,
       );
@@ -166,3 +181,18 @@ const lightLoop = ShaderChunk.lights_fragment_begin
     `getPointLightInfo( pointLight, geometryPosition, directLight );
 		directLight.color *= rmInside(vRoomPos, 0.02);`,
   );
+
+/** Lamps past the few that cast shadows. Only as many as are lit are worked out. */
+const lampLoop = `
+if (rmInside(vRoomPos, 0.02) > 0.5) {
+  for (int i = NUM_POINT_LIGHTS; i < MAX_LAMPS; i++) {
+    if (i >= uLampCount) break;
+    vec3 toLamp = uLampPos[i].xyz - vRoomPos;
+    float far2 = max(dot(toLamp, toLamp), 0.01);
+    directLight.direction = normalize((viewMatrix * vec4(toLamp, 0.0)).xyz);
+    directLight.color = uLampCol[i] / far2;
+    directLight.visible = true;
+    RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  }
+}
+`;

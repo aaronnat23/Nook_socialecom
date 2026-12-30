@@ -17,11 +17,13 @@ import {
 } from 'three';
 import {
   BVHShaderGLSL,
+  CENTER,
   FloatVertexAttributeTexture,
   MeshBVH,
   MeshBVHUniformStruct,
   SAH,
 } from 'three-mesh-bvh';
+import { GenerateMeshBVHWorker } from 'three-mesh-bvh/worker';
 import { AVG_MIX, LAYERS } from '../textures';
 import { BACKDROP_GLSL, FULLSCREEN_VERTEX, ROOM_GLSL } from './glsl';
 import { Pass } from './gi';
@@ -42,6 +44,9 @@ export class Refiner {
   private glowTex = new FloatVertexAttributeTexture();
   private normalTex = new FloatVertexAttributeTexture();
   private lens = new PerspectiveCamera();
+  private worker: GenerateMeshBVHWorker | null = null;
+  private row = 0;
+  private dead = false;
   samples = 0;
   ready = false;
   /** Lens opening in metres; a little gives the miniature look. */
@@ -300,10 +305,15 @@ export class Refiner {
   }
   reset() {
     this.samples = 0;
+    this.row = 0;
   }
 
-  /** Gathers every visible shape into one structure the shader can trace against. */
-  build(meshes: Mesh[]) {
+  /**
+   * Gathers every visible shape into one structure the shader can trace against. Sorting it takes a while,
+   * so that part happens on another thread and the page stays responsive.
+   */
+  async build(meshes: Mesh[]) {
+    this.ready = false;
     let count = 0;
     for (const m of meshes) count += m.geometry.attributes.position!.count;
     if (!count) return;
@@ -324,9 +334,13 @@ export class Refiner {
       nm.copy(m.matrixWorld).setPosition(0, 0, 0);
       for (let i = 0; i < p.count; i++, o++) {
         v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-        position.set([v.x, v.y, v.z], o * 3);
+        position[o * 3] = v.x;
+        position[o * 3 + 1] = v.y;
+        position[o * 3 + 2] = v.z;
         v.fromBufferAttribute(n, i).applyMatrix4(nm);
-        normal.set([v.x, v.y, v.z], o * 3);
+        normal[o * 3] = v.x;
+        normal[o * 3 + 1] = v.y;
+        normal[o * 3 + 2] = v.z;
         if (c && c2 && s) {
           const mix = AVG_MIX[LAYERS[s.getW(i)] ?? 'plain'];
           const r = c.getX(i) + (c2.getX(i) - c.getX(i)) * mix;
@@ -344,7 +358,17 @@ export class Refiner {
     const index = new Uint32Array(count);
     for (let i = 0; i < count; i++) index[i] = i;
     geometry.setIndex(new BufferAttribute(index, 1));
-    this.bvh.updateFrom(new MeshBVH(geometry, { strategy: SAH, maxDepth: 40, targetLeafSize: 6 }));
+    const shape = { maxDepth: 40, targetLeafSize: 6 };
+    let tree: MeshBVH;
+    try {
+      this.worker ??= new GenerateMeshBVHWorker();
+      tree = await this.worker.generate(geometry, { ...shape, strategy: SAH });
+    } catch {
+      // No worker here: a quicker, slightly less tidy sort keeps the pause short.
+      tree = new MeshBVH(geometry, { ...shape, strategy: CENTER });
+    }
+    if (this.dead) return;
+    this.bvh.updateFrom(tree);
     this.colorTex.updateFrom(new BufferAttribute(color, 4));
     this.glowTex.updateFrom(new BufferAttribute(glow, 4));
     this.normalTex.updateFrom(new BufferAttribute(normal, 3));
@@ -352,11 +376,47 @@ export class Refiner {
     this.reset();
   }
 
-  /** Adds one more light path per pixel. */
-  sample(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, focus: number) {
-    const i = this.samples;
+  /**
+   * Works on one more light path per pixel, `share` of the picture at a time so that a slow graphics chip
+   * is never busy for long. Returns true when the whole picture has been covered.
+   */
+  sample(
+    renderer: WebGLRenderer,
+    scene: Scene,
+    camera: PerspectiveCamera,
+    focus: number,
+    share = 1,
+  ): boolean {
     const w = this.gbuffer.width;
     const h = this.gbuffer.height;
+    const u = this.pass.material.uniforms;
+    if (this.row === 0) {
+      this.aimLens(camera, focus, w, h);
+      this.uniforms.uGBuffer.value = 1;
+      renderer.setRenderTarget(this.gbuffer);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(scene, this.lens);
+      this.uniforms.uGBuffer.value = 0;
+      (u.uEye!.value as Vector3).copy(this.lens.position);
+    }
+    const rows = Math.min(h - this.row, Math.max(1, Math.ceil(h * share)));
+    u.uPrev!.value = this.ping.texture;
+    u.uSample!.value = this.samples;
+    this.pong.scissorTest = true;
+    this.pong.scissor.set(0, this.row, w, rows);
+    this.pass.render(renderer, this.pong);
+    this.pong.scissorTest = false;
+    this.row += rows;
+    if (this.row < h) return false;
+    this.row = 0;
+    [this.ping, this.pong] = [this.pong, this.ping];
+    this.samples++;
+    return true;
+  }
+  /** Shifts the camera a hair for each sample, for smooth edges and a soft focus. */
+  private aimLens(camera: PerspectiveCamera, focus: number, w: number, h: number) {
+    const i = this.samples;
     const r2 = (k: number, a: number) => (0.5 + k * a) % 1;
     const lens = this.lens;
     lens.copy(camera, false);
@@ -375,26 +435,13 @@ export class Refiner {
     e[8]! += (jx * 2) / w - (ax * e[0]!) / focus;
     e[9]! += (jy * 2) / h - (ay * e[5]!) / focus;
     lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert();
-
-    this.uniforms.uGBuffer.value = 1;
-    renderer.setRenderTarget(this.gbuffer);
-    renderer.setClearColor(0x000000, 0);
-    renderer.clear();
-    renderer.render(scene, lens);
-    this.uniforms.uGBuffer.value = 0;
-
-    const u = this.pass.material.uniforms;
-    u.uPrev!.value = this.ping.texture;
-    u.uSample!.value = i;
-    (u.uEye!.value as Vector3).copy(lens.position);
-    this.pass.render(renderer, this.pong);
-    [this.ping, this.pong] = [this.pong, this.ping];
-    this.samples++;
   }
   compile(renderer: WebGLRenderer) {
-    return this.pass.compile(renderer);
+    return this.pass.compile(renderer, this.pong);
   }
   dispose() {
+    this.dead = true;
+    this.worker?.dispose();
     this.gbuffer.dispose();
     this.ping.dispose();
     this.pong.dispose();

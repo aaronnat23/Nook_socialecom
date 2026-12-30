@@ -43,14 +43,20 @@ export function Reveal({
   const Tag = (as || 'div') as ElementType;
   const ref = useRef<HTMLElement>(null);
   const [state, setState] = useState<'enter' | 'armed' | 'in'>('enter');
-  useIsoLayoutEffect(() => {
+  useEffect(() => {
     const el = ref.current;
     if (!el || prefersReducedMotion() || typeof IntersectionObserver === 'undefined') return;
-    const box = el.getBoundingClientRect();
-    if (box.top < window.innerHeight * 0.92 && box.bottom > 0) return;
-    setState('armed');
+    let placed = false;
     const io = new IntersectionObserver(
       (entries) => {
+        if (!placed) {
+          // The first report says where it is, without making the browser stop and lay out the page.
+          placed = true;
+          const box = entries[0].boundingClientRect;
+          if (box.top < window.innerHeight * 0.92 && box.bottom > 0) io.disconnect();
+          else setState('armed');
+          return;
+        }
         if (entries.some((e) => e.isIntersecting)) {
           setState('in');
           io.disconnect();
@@ -154,6 +160,30 @@ export function useParallax(ref: RefObject<HTMLElement | null>) {
       window.removeEventListener('scroll', scroll);
       cancelAnimationFrame(raf);
       cancelAnimationFrame(sRaf);
+    };
+  }, [ref]);
+}
+
+/** Marks each direct child that is off screen, so the endless little animations inside it can rest. */
+export function useRestOffscreen(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) e.target.toggleAttribute('data-resting', !e.isIntersecting);
+      },
+      { rootMargin: '120px' },
+    );
+    const watch = () => {
+      for (const child of Array.from(el.children)) io.observe(child);
+    };
+    watch();
+    const added = new MutationObserver(watch);
+    added.observe(el, { childList: true });
+    return () => {
+      added.disconnect();
+      io.disconnect();
     };
   }, [ref]);
 }

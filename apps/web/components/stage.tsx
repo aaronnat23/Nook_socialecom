@@ -2,6 +2,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Stage } from '@lilac/api-client';
 import { assetPath, ribbonLine } from '@lilac/renderer';
+import { Picture } from './picture';
 
 /**
  * Resolves an asset id to something an <img> can load. Public and sample images use their normal
@@ -68,6 +69,8 @@ export function ProductStage({
   children?: ReactNode;
   eager?: boolean;
 }) {
+  // The large stage on a product's own page is the one shown straight away.
+  const sizes = eager ? '(max-width: 960px) 94vw, 640px' : undefined;
   const staged = !!stage?.cutout;
   const cutout = useAssetSrc(staged ? stage!.cutout : null, priv);
   const photo = useAssetSrc(staged ? null : image, priv);
@@ -102,11 +105,20 @@ export function ProductStage({
                 ))}
               </div>
             )}
-            {b.kind === 'photo' && scene && <img src={scene} alt="" className="stage-scene" />}
+            {b.kind === 'photo' && scene && (
+              <Picture
+                src={scene}
+                alt=""
+                className="stage-scene"
+                loading={eager ? 'eager' : 'lazy'}
+                sizes={sizes}
+              />
+            )}
           </div>
           <div className="stage-object">
             {cutout && (
-              <img
+              <Picture
+                sizes={sizes}
                 src={cutout}
                 alt={alt}
                 loading={eager ? 'eager' : 'lazy'}
@@ -118,7 +130,13 @@ export function ProductStage({
         </>
       )}
       {!staged && photo && (
-        <img src={photo} alt={alt} loading={eager ? 'eager' : 'lazy'} className="stage-photo" />
+        <Picture
+          sizes={sizes}
+          src={photo}
+          alt={alt}
+          loading={eager ? 'eager' : 'lazy'}
+          className="stage-photo"
+        />
       )}
       {children}
     </div>

@@ -1,9 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, RectangleHorizontal, Square } from 'lucide-react';
 import { LIMITS } from '@/lib/room/types';
 import { TEMPLATES } from '@/lib/room/templates';
 import { Squiggle } from '../brand';
+import { Picture } from '../picture';
 
 export interface Choice {
   template: string;
@@ -151,6 +152,14 @@ export function RoomSetup({
   const [template, setTemplate] = useState(
     TEMPLATES.some((t) => t.id === start) ? start! : 'autumn',
   );
+  // Fetch and warm up the 3D parts while they choose, so the door opens quickly.
+  useEffect(() => {
+    const id = setTimeout(
+      () => void import('@/lib/room/engine/engine').then((m) => m.warmPatterns()).catch(() => {}),
+      600,
+    );
+    return () => clearTimeout(id);
+  }, []);
   const pick = (sq: boolean) => {
     setSquare(sq);
     if (sq) setD(w);
@@ -293,7 +302,8 @@ export function RoomSetup({
               className={`template-tile ${template === t.id ? 'active' : ''}`}
               onClick={() => setTemplate(t.id)}
             >
-              <img
+              <Picture
+                sizes="(max-width: 860px) 45vw, 300px"
                 src={`/images/rooms/${t.id}.webp`}
                 alt=""
                 width={640}

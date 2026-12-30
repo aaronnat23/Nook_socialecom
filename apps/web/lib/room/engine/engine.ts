@@ -2,13 +2,16 @@ import {
   AmbientLight,
   Color,
   DirectionalLight,
+  DoubleSide,
   Group,
   MathUtils,
+  MeshDepthMaterial,
   MeshDistanceMaterial,
   Matrix4,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
+  CircleGeometry,
   PlaneGeometry,
   Plane,
   PointLight,
@@ -33,13 +36,13 @@ import { dependants, halfExtents, keepInside, onWall, wallLength, WALL_ROT } fro
 import { roomUniforms } from './uniforms';
 import { surfaceMaterial } from './material';
 import { BounceVolume } from './gi';
-import { Refiner } from './refine';
+import type { Refiner } from './refine';
 import { Post } from './post';
 import { buildFloor, buildWall, floorFinish, wallFinish } from './shell';
-import { AVG_MIX } from '../textures';
+import { AVG_MIX, breathe, preparePatterns } from '../textures';
 import { MAX_LAMPS, MAX_WINDOWS } from './glsl';
 
-export type Quality = 'high' | 'medium' | 'low';
+export type Quality = 'high' | 'medium' | 'phone' | 'low';
 export type View = 'corner' | 'plan' | 'front';
 
 export interface EngineEvents {
@@ -51,6 +54,8 @@ export interface EngineEvents {
   onHover?: (id: string | null) => void;
   /** After every drawn frame, so labels can follow the picture. */
   onFrame?: () => void;
+  /** Once, when the first picture is on screen. */
+  onReady?: () => void;
   /** 0 while moving, rising to 1 as the picture finishes refining. */
   onRefine?: (progress: number) => void;
 }
@@ -66,13 +71,98 @@ interface Entry {
 const WALLS: Wall[] = ['n', 'e', 's', 'w'];
 const OUTWARD: Record<Wall, [number, number]> = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
 const REFINE_SAMPLES = 360;
+/** How long the view must be still before the slow, careful work begins. */
+const SETTLE_MS = 320;
+
+interface Spec {
+  /** Sharpest picture while moving, in pixels per CSS pixel, and once at rest. */
+  moving: number;
+  rest: number;
+  rays: number;
+  /** Rounds of bounced light per frame, and in total after a change. */
+  steps: number;
+  settled: number;
+  sun: number;
+  key: number;
+  lampShadows: number;
+  lampSize: number;
+  smooth: number;
+  ao: boolean;
+  /** Cheaper sums for reflections of bounced light. */
+  lite: boolean;
+  /** Trace real light paths once the view is still. Too slow and hot for phones. */
+  trace: boolean;
+}
+const COMPUTER = { steps: 2, settled: 170, key: 2048, lampShadows: 3, lampSize: 512, smooth: 4 };
+const PHONE = { steps: 1, settled: 90, sun: 1024, key: 1024, lampSize: 256, lite: true };
+const SPECS: Record<Quality, Spec> = {
+  high: {
+    ...COMPUTER,
+    moving: 2,
+    rest: 2,
+    rays: 48,
+    sun: 2048,
+    ao: true,
+    lite: false,
+    trace: true,
+  },
+  medium: {
+    ...COMPUTER,
+    moving: 1.5,
+    rest: 1.5,
+    rays: 32,
+    sun: 1024,
+    ao: true,
+    lite: false,
+    trace: true,
+  },
+  phone: {
+    ...PHONE,
+    moving: 1.5,
+    rest: 2,
+    rays: 24,
+    lampShadows: 2,
+    smooth: 4,
+    ao: true,
+    trace: false,
+  },
+  low: {
+    ...PHONE,
+    moving: 1.25,
+    rest: 1.5,
+    rays: 20,
+    lampShadows: 0,
+    smooth: 2,
+    ao: false,
+    trace: false,
+  },
+};
 
 export function pickQuality(): Quality {
   if (typeof navigator === 'undefined') return 'medium';
   const coarse = matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency || 4;
-  if (coarse) return cores >= 8 ? 'medium' : 'low';
+  // iPhones report fewer cores than they have, and are quick for their number.
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+  if (coarse) return cores >= 8 || (apple && cores >= 4) ? 'phone' : 'low';
   return cores >= 8 ? 'high' : 'medium';
+}
+
+/** Slow preparations that can happen while someone is still choosing a room. */
+export function warmPatterns() {
+  const quality = pickQuality();
+  return preparePatterns(SPECS[quality].lite ? 256 : 512);
+}
+
+const SCALE_KEY = 'nook-room-scale';
+/** What this device managed earlier in the visit, so it does not have to stutter to find out again. */
+function savedScale() {
+  try {
+    const v = Number(sessionStorage.getItem(SCALE_KEY));
+    return v >= 0.5 && v <= 1 ? v : 1;
+  } catch {
+    return 1;
+  }
 }
 
 export class RoomEngine {
@@ -87,6 +177,7 @@ export class RoomEngine {
   private base: Material;
   private pane: Material;
   private lampShadow = lampShadowMaterial();
+  private sunShadow = new MeshDepthMaterial({ side: DoubleSide });
   private pictures = new Map<string, Material>();
   private loader = new TextureLoader();
   private entries = new Map<string, Entry>();
@@ -125,7 +216,22 @@ export class RoomEngine {
   private lastView = new Matrix4();
   private pending = 0;
   private capturing = false;
-  private refineAllowed = true;
+  private spec: Spec;
+  private refineAllowed: boolean;
+  /** Fraction of the picture traced per frame, adjusted to what the graphics chip can take. */
+  private share = 1 / 12;
+  private tracedFrames = 0;
+  private cool = 0;
+  private building = false;
+  private beautyStale = true;
+  private scale = savedScale();
+  private governed = true;
+  private beforeDrop: { scale: number; pace: number } | null = null;
+  private paces: number[] = [];
+  private lastTick = 0;
+  private chained = false;
+  private crisp = false;
+  private warm = false;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -136,7 +242,7 @@ export class RoomEngine {
       maxPixelRatio?: number;
     } = {},
   ) {
-    const quality = options.quality ?? pickQuality();
+    const spec = (this.spec = SPECS[options.quality ?? pickQuality()]);
     this.renderer = new WebGLRenderer({
       canvas,
       antialias: false,
@@ -151,27 +257,26 @@ export class RoomEngine {
     )
       throw new Error('This browser cannot draw the room.');
     this.renderer.autoClear = false;
+    // Reading compiler messages makes the page wait for the driver.
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production';
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
-    const cap =
-      options.maxPixelRatio ?? (quality === 'high' ? 2 : quality === 'medium' ? 1.5 : 1.25);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+    this.renderer.setPixelRatio(this.ratio(false));
 
-    this.bounce = new BounceVolume(
-      this.uniforms,
-      quality === 'high' ? 48 : quality === 'medium' ? 32 : 20,
+    this.bounce = new BounceVolume(this.uniforms, spec.rays, spec.settled);
+    this.post = new Post(this.uniforms, { samples: spec.smooth, ao: spec.ao });
+    this.refineAllowed = spec.trace && !!gl.getExtension('EXT_color_buffer_float');
+    const { lite } = spec;
+    this.base = surfaceMaterial(this.uniforms, 'room', undefined, { lite });
+    this.pane = surfaceMaterial(this.uniforms, 'pane', undefined, { lite });
+
+    this.ground = new Mesh(
+      lite ? new CircleGeometry(1, 40) : new PlaneGeometry(120, 120),
+      surfaceMaterial(this.uniforms, 'ground', undefined, { lite }),
     );
-    this.post = new Post(this.uniforms, {
-      samples: quality === 'low' ? 2 : 4,
-      ao: quality !== 'low',
-    });
-    this.refineAllowed = quality !== 'low' && !!gl.getExtension('EXT_color_buffer_float');
-    if (this.refineAllowed) this.refiner = new Refiner(this.uniforms);
-    this.base = surfaceMaterial(this.uniforms, 'room');
-    this.pane = surfaceMaterial(this.uniforms, 'pane');
-
-    this.ground = new Mesh(new PlaneGeometry(120, 120), surfaceMaterial(this.uniforms, 'ground'));
+    // Drawn last, so nothing is worked out for the parts the room covers.
+    this.ground.renderOrder = 2;
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.y = -0.222;
     this.ground.receiveShadow = true;
@@ -181,8 +286,8 @@ export class RoomEngine {
       this.scene.add(this.walls[w]);
     }
     for (const [light, size, radius] of [
-      [this.sun, quality === 'high' ? 2048 : 1024, 2.2],
-      [this.key, quality === 'low' ? 1024 : 2048, 9],
+      [this.sun, spec.sun, 2.2],
+      [this.key, spec.key, 9],
     ] as const) {
       light.castShadow = true;
       light.shadow.mapSize.set(size, size);
@@ -191,18 +296,17 @@ export class RoomEngine {
       light.shadow.normalBias = 0.018;
       this.scene.add(light, light.target);
     }
-    for (let i = 0; i < MAX_LAMPS; i++) {
+    // Only lamps that cast shadows are three.js lights; the shader adds the rest itself.
+    for (let i = 0; i < spec.lampShadows; i++) {
       const l = new PointLight('#fff', 0, 0, 2);
       l.position.set(0, -50, 0);
-      if (i < 3 && quality !== 'low') {
-        l.castShadow = true;
-        l.shadow.mapSize.set(512, 512);
-        l.shadow.radius = 3.5;
-        l.shadow.bias = -0.004;
-        l.shadow.normalBias = 0.02;
-        l.shadow.camera.near = 0.06;
-        l.shadow.camera.far = 12;
-      }
+      l.castShadow = true;
+      l.shadow.mapSize.set(spec.lampSize, spec.lampSize);
+      l.shadow.radius = 3.5;
+      l.shadow.bias = -0.004;
+      l.shadow.normalBias = 0.02;
+      l.shadow.camera.near = 0.06;
+      l.shadow.camera.far = 12;
       this.lamps.push(l);
       this.scene.add(l);
     }
@@ -216,6 +320,8 @@ export class RoomEngine {
     this.controls.enablePan = false;
     if (options.interactive === false) canvas.style.touchAction = 'auto';
     this.controls.addEventListener('start', () => (this.fly = null));
+    // Nothing is drawn while the room rests, so turning it has to start the drawing again.
+    this.controls.addEventListener('change', () => this.redraw());
 
     if (options.interactive !== false) {
       canvas.addEventListener('pointerdown', this.onDown, { capture: true });
@@ -227,8 +333,6 @@ export class RoomEngine {
     this.ro.observe(canvas.parentElement ?? canvas);
     document.addEventListener('visibilitychange', this.wake);
     this.resize();
-    void this.refiner?.compile(this.renderer).catch(() => (this.refineAllowed = false));
-    this.loop();
   }
 
   /* ───────────── room ───────────── */
@@ -252,6 +356,50 @@ export class RoomEngine {
     }
     if (doc.mood !== this.moodName) this.setMood(doc.mood);
     this.syncItems(doc.items);
+    if (first) void this.warmUp();
+  }
+
+  /**
+   * Has every shader compiled before the first frame. Done the ordinary way, drawing waits for each one in
+   * turn and the whole page is stuck for seconds.
+   */
+  private async warmUp() {
+    const r = this.renderer;
+    this.updateWalls();
+    r.setRenderTarget(this.post.beauty);
+    const scene = r.compileAsync(this.scene, this.camera);
+    // The shadow shaders are not part of the scene, so they need asking for by name.
+    const casters = new Scene();
+    const shape = (this.floor.children[0] as Mesh).geometry;
+    casters.add(new Mesh(shape, this.sunShadow), new Mesh(shape, this.lampShadow));
+    const shadows = r.compileAsync(casters, this.camera, this.scene);
+    r.setRenderTarget(null);
+    const jobs = [scene, shadows, this.bounce.compile(r), ...this.post.compile(r)];
+    // A driver that never reports back should not keep the room dark.
+    await Promise.race([Promise.allSettled(jobs), new Promise((done) => setTimeout(done, 20000))]);
+    // Drivers finish the job on first use, so let them do that between frames as well.
+    for (const use of [() => this.bounce.step(r), () => this.drawBeauty()]) {
+      if (!this.alive) return;
+      this.syncBoxes();
+      use();
+      await this.drawn();
+    }
+    if (!this.alive) return;
+    this.warm = true;
+    this.wake();
+  }
+  /** Waits, without blocking the page, until the graphics chip has caught up. */
+  private async drawn() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) return;
+    gl.flush();
+    for (let i = 0; i < 600 && this.alive; i++) {
+      await new Promise((done) => setTimeout(done, 12));
+      const state = gl.clientWaitSync(fence, 0, 0);
+      if (state !== gl.TIMEOUT_EXPIRED) break;
+    }
+    gl.deleteSync(fence);
   }
 
   private clear(group: Group) {
@@ -263,12 +411,12 @@ export class RoomEngine {
 
   private buildShell(doc: RoomDoc) {
     this.clear(this.floor);
-    this.floor.add(this.meshOf(buildFloor(doc)));
+    this.floor.add(this.meshOf(buildFloor(doc), true));
     for (const w of WALLS) {
       const g = this.walls[w];
       this.clear(g);
       const model = buildWall(doc, w);
-      const mesh = this.meshOf(model);
+      const mesh = this.meshOf(model, true);
       mesh.userData.boxes = model.boxes;
       g.add(mesh);
       for (const o of doc.openings.filter((x) => x.wall === w)) {
@@ -296,6 +444,7 @@ export class RoomEngine {
       avg(floorFinish(doc)),
       WALLS.map((w) => avg(wallFinish(doc, w))),
     );
+    if (this.spec.lite) this.ground.scale.setScalar(Math.hypot(doc.w, doc.d) / 2 + 4);
     // Fit the sun and studio-light shadows around the room.
     const r = Math.hypot(doc.w, doc.d, doc.h) / 2 + 0.6;
     for (const light of [this.sun, this.key]) {
@@ -308,10 +457,13 @@ export class RoomEngine {
     }
   }
 
-  private meshOf(model: Model) {
+  /** Floor and walls are drawn after the furniture in front of them. */
+  private meshOf(model: Model, shell = false) {
     const mesh = new Mesh(model.geometry, this.base);
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.renderOrder = shell ? 1 : 0;
     mesh.customDistanceMaterial = this.lampShadow;
+    mesh.customDepthMaterial = this.sunShadow;
     return mesh;
   }
 
@@ -323,10 +475,38 @@ export class RoomEngine {
       tex.colorSpace = SRGBColorSpace;
       tex.anisotropy = 8;
       tex.minFilter = LinearMipmapLinearFilter;
-      m = surfaceMaterial(this.uniforms, 'picture', tex, { rough, glow, cut });
+      m = surfaceMaterial(this.uniforms, 'picture', tex, {
+        rough,
+        glow,
+        cut,
+        lite: this.spec.lite,
+      });
       this.pictures.set(key, m);
     }
     return m;
+  }
+
+  /** Builds the shapes a room needs ahead of `setRoom`, with pauses so the page stays responsive. */
+  async prepare(doc: RoomDoc) {
+    await warmPatterns();
+    let from = performance.now();
+    for (const item of doc.items) {
+      this.modelOf(item);
+      if (performance.now() - from < 10) continue;
+      await breathe();
+      from = performance.now();
+    }
+  }
+  private modelOf(item: RoomItem) {
+    return buildModel(item.kind, {
+      w: item.size[0],
+      h: item.size[1],
+      d: item.size[2],
+      colors: item.colors,
+      on: item.on !== false,
+      image: this.imageFor?.(item),
+      seed: item.id,
+    });
   }
 
   private syncItems(items: RoomItem[]) {
@@ -358,16 +538,8 @@ export class RoomEngine {
         } else old.item = item;
         continue;
       }
-      if (old) this.scene.remove(old.group);
-      const model = buildModel(item.kind, {
-        w: item.size[0],
-        h: item.size[1],
-        d: item.size[2],
-        colors: item.colors,
-        on: item.on !== false,
-        image,
-        seed: item.id,
-      });
+      if (old) this.drop(old);
+      const model = this.modelOf(item);
       const group = new Group();
       const mesh = this.meshOf(model);
       mesh.userData.id = item.id;
@@ -391,7 +563,7 @@ export class RoomEngine {
     }
     for (const [id, e] of this.entries)
       if (!seen.has(id)) {
-        this.scene.remove(e.group);
+        this.drop(e);
         this.entries.delete(id);
         changed = true;
       }
@@ -404,6 +576,11 @@ export class RoomEngine {
   /** Lets the app say which photo a product should show. */
   imageFor?: (item: RoomItem) => string | undefined;
 
+  private drop(e: Entry) {
+    this.scene.remove(e.group);
+    // The furniture shape itself is kept for reuse; see buildModel.
+    for (const m of e.group.children) if (m instanceof Mesh && m !== e.mesh) m.geometry.dispose();
+  }
   private place(e: Entry) {
     e.group.position.set(e.item.x, e.item.y, e.item.z);
     e.group.rotation.y = e.item.rot;
@@ -423,19 +600,24 @@ export class RoomEngine {
           shadow: l.shadow,
         });
     found.sort((a, b) => Number(b.shadow) - Number(a.shadow) || b.power - a.power);
+    this.uniforms.uLampCount.value = Math.min(MAX_LAMPS, found.length);
     for (let i = 0; i < MAX_LAMPS; i++) {
       const f = found[i];
-      const light = this.lamps[i]!;
+      const light = this.lamps[i];
       const c = this.uniforms.uLampCol.value[i]!;
       if (f) {
-        light.position.copy(f.at);
-        light.color.copy(f.color);
-        light.intensity = f.power;
+        if (light) {
+          light.position.copy(f.at);
+          light.color.copy(f.color);
+          light.intensity = f.power;
+        }
         this.uniforms.uLampPos.value[i]!.set(f.at.x, f.at.y, f.at.z, f.radius);
         c.copy(f.color).multiplyScalar(f.power);
       } else {
-        light.intensity = 0;
-        light.position.set(0, -50, 0);
+        if (light) {
+          light.intensity = 0;
+          light.position.set(0, -50, 0);
+        }
         this.uniforms.uLampPos.value[i]!.set(0, -50, 0, 0.05);
         c.setRGB(0, 0, 0);
       }
@@ -828,6 +1010,7 @@ export class RoomEngine {
     this.uniforms.uRes.value.set(w, h);
     this.post.resize(w, h);
     this.refiner?.resize(w, h);
+    this.beautyStale = true;
   }
 
   /** Something in the room moved or changed. */
@@ -835,6 +1018,7 @@ export class RoomEngine {
     this.bvhDirty = true;
     this.shadowsDirty = true;
     this.bounceDirty = true;
+    this.beautyStale = true;
     this.bounce.disturb(hard);
     this.wake();
   }
@@ -878,8 +1062,10 @@ export class RoomEngine {
 
   private loop = () => {
     this.pending = 0;
-    if (!this.alive || this.capturing) return;
+    if (!this.alive || this.capturing || !this.warm) return;
     const now = performance.now();
+    if (this.chained) this.keepPace(now - this.lastTick);
+    this.lastTick = now;
     if (this.fly) {
       const t = Math.min(1, (now - this.fly.start) / this.fly.time);
       const k = 1 - Math.pow(1 - t, 3);
@@ -909,22 +1095,134 @@ export class RoomEngine {
       this.updateWalls();
       this.stillSince = now;
       this.dirtyUntil = now + 400;
+      this.beautyStale = true;
       this.refiner?.reset();
     }
+    if (this.crisp && now < this.dirtyUntil) this.sharpen(false);
     this.draw(now);
-    this.frame++;
+    if (!this.frame++) this.options.events?.onReady?.();
     this.options.events?.onFrame?.();
-    const refining = this.canRefine() && this.refiner!.samples < REFINE_SAMPLES;
-    if (
+    const refining = this.canRefine() && !((this.refiner?.samples ?? 0) >= REFINE_SAMPLES);
+    this.chained =
       this.visible &&
       !document.hidden &&
-      (now < this.dirtyUntil || this.fly || this.drag || this.bounce.busy || refining)
-    )
-      this.pending = requestAnimationFrame(this.loop);
+      (now < this.dirtyUntil || !!this.fly || !!this.drag || this.bounce.busy || refining);
+    if (this.chained) this.pending ||= requestAnimationFrame(this.loop);
+    else if (!this.crisp && this.visible && this.ratio(true) > this.renderer.getPixelRatio()) {
+      // Everything has come to rest: one last, sharper frame, and then no more drawing at all.
+      this.sharpen(true);
+      this.draw(now);
+    }
   };
 
+  /** Pixels per CSS pixel while moving or at rest. */
+  private ratio(rest: boolean) {
+    const { moving, rest: still } = this.spec;
+    const cap = Math.min(window.devicePixelRatio || 1, this.options.maxPixelRatio ?? 9);
+    return rest ? Math.min(cap, still) : Math.min(cap, moving) * this.scale;
+  }
+  private sharpen(rest: boolean) {
+    this.crisp = rest;
+    this.setRatio(this.ratio(rest));
+  }
+  private setRatio(r: number) {
+    if (Math.abs(r - this.renderer.getPixelRatio()) < 0.01) return;
+    this.renderer.setPixelRatio(r);
+    this.allocate(this.renderer.domElement.width, this.renderer.domElement.height);
+  }
+
+  /** Trades sharpness for smoothness when frames come too slowly. */
+  private keepPace(dt: number) {
+    if (dt > 1000) return;
+    if (this.tracedFrames > 0) {
+      this.paceTracing(dt);
+      return;
+    }
+    if (!this.governed || this.crisp) return;
+    this.paces.push(dt);
+    if (this.paces.length < 10) return;
+    // The middle value, so that a single hiccup counts for nothing.
+    const pace = [...this.paces].sort((a, b) => a - b)[5]!;
+    this.paces = [];
+    if (this.beforeDrop && pace > this.beforeDrop.pace * 0.9) {
+      // Fewer pixels did not help, so something else is the limit: give the sharpness back.
+      this.scale = this.beforeDrop.scale;
+      this.governed = false;
+    } else {
+      this.beforeDrop = null;
+      if (pace < 25 || this.scale <= 0.5) return;
+      this.beforeDrop = { scale: this.scale, pace };
+      this.scale = Math.max(0.5, this.scale * (pace > 45 ? 0.65 : 0.8));
+    }
+    this.setRatio(this.ratio(false));
+    try {
+      sessionStorage.setItem(SCALE_KEY, String(this.scale));
+    } catch {
+      // Only a convenience for the next visit to this page.
+    }
+  }
+  /** Finds how much tracing fits in a frame, and stops trying where the answer is next to nothing. */
+  private paceTracing(dt: number) {
+    if (this.cool-- > 0) return;
+    if (dt > 27) {
+      this.share *= dt > 60 ? 0.3 : 0.5;
+      this.cool = 4;
+    } else if (dt < 21) {
+      this.share = Math.min(1, this.share * 1.5);
+      this.cool = 2;
+    }
+    if (this.share < 1 / 45) {
+      this.refineAllowed = false;
+      this.tracedFrames = 0;
+      this.mix = 0;
+      this.beautyStale = true;
+      this.refiner?.dispose();
+      this.refiner = null;
+    }
+  }
+
   private canRefine() {
-    return this.refineAllowed && !!this.refiner && !this.drag;
+    return this.refineAllowed && !this.drag;
+  }
+  private loadingRefiner: Promise<Refiner | null> | null = null;
+  /** The tracer is large and slow to prepare, so it is only fetched when first wanted. */
+  private loadRefiner() {
+    this.loadingRefiner ??= import('./refine')
+      .then(async ({ Refiner }) => {
+        const made = new Refiner(this.uniforms);
+        await made.compile(this.renderer);
+        if (this.alive && !this.capturing) {
+          // One sliver, thrown away, so the driver finishes its own preparations now.
+          made.resize(64, 64);
+          made.sample(this.renderer, this.scene, this.camera, 5, 0.02);
+          this.renderer.setRenderTarget(null);
+          await this.drawn();
+        }
+        if (!this.alive) {
+          made.dispose();
+          return null;
+        }
+        made.resize(this.renderer.domElement.width, this.renderer.domElement.height);
+        this.bvhDirty = true;
+        this.refiner = made;
+        return made;
+      })
+      .catch(() => {
+        this.refineAllowed = false;
+        return null;
+      });
+    return this.loadingRefiner;
+  }
+  private async buildTree() {
+    this.building = true;
+    this.bvhDirty = false;
+    try {
+      await this.refiner?.build(this.traceMeshes());
+    } catch {
+      this.refineAllowed = false;
+    }
+    this.building = false;
+    this.redraw();
   }
 
   private draw(now: number) {
@@ -933,37 +1231,49 @@ export class RoomEngine {
       this.syncBoxes();
       this.bounceDirty = false;
     }
-    for (let i = 0; i < (this.bounce.busy ? 2 : 0); i++) this.bounce.step(this.renderer);
+    // While the camera moves, a bounced-light result that is good enough can wait.
+    const turning = this.stillSince === now && this.bounce.usable && !this.drag;
+    if (this.bounce.busy && !turning) {
+      for (let i = 0; i < this.spec.steps; i++) this.bounce.step(this.renderer);
+      this.beautyStale = true;
+    }
     if (this.shadowsDirty) {
       this.renderer.shadowMap.needsUpdate = true;
       this.shadowsDirty = false;
+      this.beautyStale = true;
     }
-    const still = this.canRefine() && now - this.stillSince > 260;
-    if (still && this.bvhDirty && this.refiner) {
-      this.refiner.build(this.traceMeshes());
-      this.bvhDirty = false;
-    }
-    const refine = still && !this.bvhDirty && this.refiner!.ready;
-    if (refine && this.refiner!.samples < REFINE_SAMPLES) this.refineOnce();
+    const still = this.canRefine() && now - this.stillSince > SETTLE_MS;
+    if (still && !this.refiner) void this.loadRefiner();
+    if (still && this.refiner && this.bvhDirty && !this.building) void this.buildTree();
+    const refine = still && !this.bvhDirty && !this.building && !!this.refiner?.ready;
+    if (refine && this.refiner!.samples < REFINE_SAMPLES) {
+      this.tracedFrames++;
+      this.refineOnce(this.share);
+    } else this.tracedFrames = 0;
     const samples = refine ? this.refiner!.samples : 0;
-    const want = MathUtils.smoothstep(samples, 6, 60);
-    this.mix = want;
-    if (this.mix < 0.999) this.drawBeauty();
+    this.mix = MathUtils.smoothstep(samples, 6, 60);
+    const fresh = this.beautyStale && this.mix < 0.999;
+    if (fresh) {
+      this.drawBeauty();
+      this.beautyStale = false;
+    }
     this.post.render(
       this.renderer,
       this.camera,
       samples ? this.refiner!.texture : null,
       this.mix,
       null,
+      fresh,
     );
     this.options.events?.onRefine?.(this.refineAllowed ? Math.min(1, samples / REFINE_SAMPLES) : 1);
   }
-  private refineOnce() {
-    this.refiner!.sample(
+  private refineOnce(share = 1) {
+    return this.refiner!.sample(
       this.renderer,
       this.scene,
       this.camera,
       this.camera.position.distanceTo(this.controls.target),
+      share,
     );
   }
   private drawBeauty() {
@@ -988,6 +1298,33 @@ export class RoomEngine {
     return Math.abs(p.x) <= edge && Math.abs(p.y) <= edge;
   }
 
+  /** Traces the photo as far as this device can in reasonable time. Returns 0 if the drawn version is better. */
+  private async tracePhoto(samples: number, onProgress?: (p: number) => void): Promise<number> {
+    const refiner = this.refineAllowed ? (this.refiner ?? (await this.loadRefiner())) : null;
+    if (!refiner) return 0;
+    refiner.resize(this.renderer.domElement.width, this.renderer.domElement.height);
+    while (this.building) await new Promise((r) => setTimeout(r, 20));
+    await refiner.build(this.traceMeshes());
+    const gl = this.renderer.getContext();
+    const pixel = new Uint8Array(4);
+    const start = performance.now();
+    let share = 1 / 8;
+    while (refiner.samples < samples) {
+      const t = performance.now();
+      for (let i = 0; i < Math.max(1, share); i++) this.refineOnce(Math.min(1, share));
+      // Reading a pixel waits for the graphics chip, so the slices can be sized to what it manages.
+      this.renderer.setRenderTarget(null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      const took = performance.now() - t;
+      share = MathUtils.clamp(share * MathUtils.clamp(60 / Math.max(took, 1), 0.5, 2), 1 / 60, 6);
+      const spent = performance.now() - start;
+      if (spent > 25000 || (spent > 3000 && refiner.samples < 5)) break;
+      onProgress?.(refiner.samples / samples);
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    return refiner.samples >= 40 ? refiner.samples : 0;
+  }
+
   /** Renders a finished picture of the room, off to the side of the live view. */
   async photo(
     width: number,
@@ -1007,7 +1344,6 @@ export class RoomEngine {
     this.updateWalls();
     this.capturing = true;
     const view = this.camera.position.clone();
-    const ratio = this.renderer.getPixelRatio();
     try {
       this.renderer.setPixelRatio(1);
       this.renderer.setSize(width, height, false);
@@ -1015,30 +1351,23 @@ export class RoomEngine {
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
       this.allocate(width, height);
-      // A narrower picture: step back only as far as it takes to keep what was in view.
+      // Keep what was in view and fill the picture with it: a phone's tall screen leaves the room small.
       const away = view.clone().sub(this.controls.target);
-      for (let k = 1; k <= 1.8 && !seen.every((c) => this.inFrame(c, 0.94)); k += 0.02) {
+      const nearest = seen.length === this.roomCorners().length ? 0.5 : 1;
+      for (let k = nearest; k <= 1.8; k += 0.02) {
         this.camera.position.copy(this.controls.target).addScaledVector(away, k);
         this.camera.updateMatrixWorld();
+        if (seen.every((c) => this.inFrame(c, k < 1 ? 0.82 : 0.94))) break;
       }
       this.syncBoxes();
       while (this.bounce.busy) this.bounce.step(this.renderer);
       this.renderer.shadowMap.needsUpdate = true;
       this.drawBeauty();
-      let done = 0;
-      if (this.refineAllowed && this.refiner) {
-        await this.refiner.compile(this.renderer);
-        this.refiner.build(this.traceMeshes());
-        while (done < samples) {
-          for (let i = 0; i < 4 && done < samples; i++, done++) this.refineOnce();
-          onProgress?.(done / samples);
-          await new Promise((r) => setTimeout(r, 0));
-        }
-      }
+      const done = await this.tracePhoto(samples, onProgress);
       this.post.render(
         this.renderer,
         this.camera,
-        done ? this.refiner!.texture : null,
+        done && this.refiner ? this.refiner.texture : null,
         done ? 1 : 0,
         null,
       );
@@ -1052,7 +1381,8 @@ export class RoomEngine {
     } finally {
       this.capturing = false;
       this.camera.position.copy(view);
-      this.renderer.setPixelRatio(ratio);
+      this.crisp = false;
+      this.renderer.setPixelRatio(this.ratio(false));
       const s = this.size.clone();
       this.size.set(0, 0);
       this.renderer.setSize(s.x, s.y, false);
@@ -1080,6 +1410,7 @@ export class RoomEngine {
     this.base.dispose();
     this.pane.dispose();
     this.lampShadow.dispose();
+    this.sunShadow.dispose();
     for (const m of this.pictures.values()) m.dispose();
     this.renderer.dispose();
   }
@@ -1095,6 +1426,7 @@ function flat(m: Mesh): Mesh {
 /** Shadows from lamps, minus the lamps' own glowing shades and bulbs. */
 function lampShadowMaterial() {
   const m = new MeshDistanceMaterial();
+  m.side = DoubleSide;
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 surf;')

@@ -19,6 +19,7 @@ export function roomUniforms() {
     uFillTop: u(new Color(1, 1, 1)),
     uFillSide: u(new Color(1, 1, 1)),
     uFillLow: u(new Color(1, 1, 1)),
+    uLampCount: u(0),
     uLampPos: u(Array.from({ length: MAX_LAMPS }, () => new Vector4(0, -50, 0, 0.05))),
     uLampCol: u(Array.from({ length: MAX_LAMPS }, () => new Color(0, 0, 0))),
     uSH0: u<Texture | null>(null),
