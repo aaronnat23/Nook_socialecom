@@ -53,6 +53,7 @@ export function useRoom() {
   const busy = useRef(false);
   const dirty = useRef(false);
   const known = useRef(new Map<string, Product>());
+  const loads = useRef(0);
   const owner = me?.id ?? null;
   const ownerRef = useRef(owner);
   ownerRef.current = owner;
@@ -176,32 +177,40 @@ export function useRoom() {
   }, []);
 
   const fetchSaved = useCallback(async () => {
+    // Two loads can overlap. Only the newest counts: a late one would undo what was changed since.
+    const turn = ++loads.current;
+    const late = () => loads.current !== turn;
     setError('');
     try {
       const local = readLocal();
       if (!owner) {
         // Someone who signed out on a shared computer should not leave their room behind.
         const mine = local && local.owner === null ? local.document : null;
-        open(mine && (await furnish(mine)));
+        const room = mine && (await furnish(mine));
+        if (late()) return;
+        open(room);
         setSave('local');
         setReady(true);
         return;
       }
       const saved = await api<Saved>('/me/room');
+      const moving = local && (local.owner === null || local.owner === owner) && local.document;
+      const found = saved.document || moving || null;
+      const room = found && (await furnish(found));
+      if (late()) return;
       revision.current = saved.revision;
+      open(room);
       if (saved.document) {
-        open(await furnish(saved.document));
         dirty.current = false;
         setSave('saved');
-      } else if (local && (local.owner === null || local.owner === owner)) {
-        open(await furnish(local.document));
+      } else if (room) {
         dirty.current = true;
         void push();
         toast('Your room has moved in with you. It’s saved to your account now.');
-      } else open(null);
+      }
       setReady(true);
     } catch (e) {
-      setError((e as Error).message);
+      if (!late()) setError((e as Error).message);
     }
   }, [owner, furnish, open, push, toast]);
   const latest = useRef(fetchSaved);
